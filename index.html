@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KSSPL</title>
+<meta name="apple-mobile-web-app-title" content="KSSPL">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#ffffff">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font:16px/1.4 -apple-system,system-ui,sans-serif;color:#17302F;background:#fff;text-align:center;padding:24px;box-sizing:border-box}
+  img{width:120px;height:120px;border-radius:26px;box-shadow:0 2px 10px rgba(23,48,47,.12)}
+  a{display:inline-block;background:#F08A7E;color:#fff;text-decoration:none;font-weight:600;padding:14px 28px;border-radius:12px}
+  p{margin:0;color:#5B6D6C;font-size:14px;max-width:300px}
+</style>
+</head>
+<body>
+<img src="apple-touch-icon.png" alt="KSSPL">
+<a id="go" href="https://script.google.com/macros/s/AKfycbxCP25NSyU1iheLGYrCTrSPytUlZ1_qkwlIs4VHOeMjYsN0hBEv3s4LH3fuhTtMSyVApA/exec">Open Portal KSSPL</a>
+<p id="tip">To get the KSSPL icon on your phone: Share, then Add to Home Screen.</p>
+<script>
+  // Opened from the Home Screen icon: go straight to the portal.
+  var standalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+  if (standalone) window.location.replace(document.getElementById('go').href);
+</script>
+</body>
+</html>
