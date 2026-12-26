@@ -37,7 +37,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .brand img.wm{width:auto;height:28px;border-radius:0;background:none;flex:none;display:block;margin-bottom:4px}
 .nav{display:flex;flex-direction:column;gap:3px}
 .nav button{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:10px;border:0;background:none;color:#E6EFEF;font-size:15px;text-align:left;cursor:pointer;min-height:44px}
-.nav button:hover{background:var(--teal2)}
+@media (hover:hover) and (pointer:fine){.nav button:hover{background:var(--teal2)}}
 .nav button.on{background:rgba(255,255,255,.14);color:#fff;font-weight:700}
 .nav svg{width:20px;height:20px;flex:0 0 20px}
 .nav .badge{margin-left:auto;background:var(--coral);color:var(--ink);font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px}
@@ -96,7 +96,7 @@ main{flex:1;min-width:0;padding:28px 32px 60px}
 .chart-l{display:flex;gap:10px;font-size:12px;color:var(--muted)}.chart-l span{flex:1;text-align:center}
 .legend{display:flex;gap:14px;font-size:13px;color:#445756}.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .list-item{display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:12px;border:1px solid var(--line);background:#fff;cursor:pointer;text-align:left;width:100%}
-.list-item:hover{border-color:var(--teal3)}
+@media (hover:hover) and (pointer:fine){.list-item:hover{border-color:var(--teal3)}}
 .steps{display:flex;gap:6px}.steps span{flex:1;height:6px;border-radius:3px;background:var(--line)}
 .steps .done{background:var(--teal)}.steps .cur{background:var(--coral)}
 .pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;background:var(--mint);color:var(--teal);white-space:nowrap}
@@ -276,7 +276,7 @@ body.dark .bbven,body.dark .bbin{background:var(--card);color:var(--ink);border-
 .fade{animation:fadeup .28s ease}
 @keyframes fadeup{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .card,.list-item,.kcard,.cat{transition:box-shadow .15s,transform .15s}
-.list-item:hover,.kcard:hover{box-shadow:0 6px 18px rgba(23,48,47,.10);transform:translateY(-1px)}
+@media (hover:hover) and (pointer:fine){.list-item:hover,.kcard:hover{box-shadow:0 6px 18px rgba(23,48,47,.10);transform:translateY(-1px)}}
 .me button{background:none;border:0;color:#fff;cursor:pointer;padding:6px;display:flex}
 .me button svg,.topbar button svg{width:20px;height:20px}
 .tabbar{display:none}
@@ -375,6 +375,30 @@ body{overscroll-behavior-y:none}
 .topbar{padding-top:calc(env(safe-area-inset-top) + 10px)!important}
 .tabbar{padding-bottom:calc(env(safe-area-inset-bottom) + 6px)!important}
 input,select,textarea{font-size:16px}
+/* feel like an app, not a web page */
+html{-webkit-text-size-adjust:100%;overscroll-behavior:none}
+html,body{overflow-x:clip}
+body{overscroll-behavior:none}
+.shell{min-height:100dvh}
+button,a,label,select,[data-act],.list-item,.tile,.kcard,.upc{touch-action:manipulation}
+button,[data-act],.topbar,.tabbar,.nav,.tile,.chip,.pill,.badge{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.fade{animation:appfade .14s ease-out}
+@keyframes appfade{from{opacity:.4}to{opacity:1}}
+button,.list-item,.tile,.kcard,.upc{transition:transform .1s ease-out,background-color .1s,filter .1s}
+button:active,.list-item:active,.tile:active,.kcard:active,.upc:active{transform:scale(.98)}
+.btn:active{filter:brightness(.93)}
+.tabbar button:active{transform:scale(.9)}
+@media (max-width:900px){
+ .topbar [data-act=nav-open]{display:none}
+ .side{height:100dvh;padding-top:calc(env(safe-area-inset-top) + 24px);padding-bottom:calc(env(safe-area-inset-bottom) + 18px);box-shadow:none;transition:transform .22s cubic-bezier(.32,.72,0,1);overscroll-behavior:contain}
+ .side.open{box-shadow:0 0 40px rgba(0,0,0,.3)}
+ .topbar{position:sticky}
+ .tabbar{box-shadow:0 -1px 0 var(--line)}
+ .tabbar button{position:relative;min-height:48px}
+ .tabbar .tb-badge{position:absolute;top:0;left:calc(50% + 5px);background:var(--coral);color:#fff;font:700 10px/16px Inter,sans-serif;font-style:normal;min-width:16px;height:16px;border-radius:8px;padding:0 4px;text-align:center}
+ .has-tab .wrap{padding-bottom:calc(90px + env(safe-area-inset-bottom))!important}
+ .toast{bottom:calc(80px + env(safe-area-inset-bottom))}
+}
 </style>
 </head>
 <body>
@@ -382,6 +406,6 @@ input,select,textarea{font-size:16px}
 <div id="modal-root"></div>
 <div id="toast-root"></div>
 
-<script src="app.js?v=155ce19a8a" defer></script>
+<script src="app.js?v=2c7f710df9" defer></script>
 </body>
 </html>

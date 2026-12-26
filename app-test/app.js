@@ -399,7 +399,7 @@ function navItems() {
 }
 
 function renderShell() {
-  $('#app').innerHTML = '<div class="shell' + (ajk() || lpOnly() ? ' has-tab' : '') + '"><div class="scrim hide" data-act="nav-close"></div>' +
+  $('#app').innerHTML = '<div class="shell has-tab"><div class="scrim hide" data-act="nav-close"></div>' +
     '<aside class="side" id="side" aria-label="Menu utama">' +
     '<div class="brand">' + logoHtml('') + '<div><img class="wm" src="' + WORDMARK + '" alt="' + esc(S.brand.singkatan || 'KSSPL') + '"><small>Club Portal</small></div></div>' +
     '<nav class="nav" id="nav"></nav>' +
@@ -407,7 +407,7 @@ function renderShell() {
     '<button data-act="dark" aria-label="Dark mode" title="Dark mode">' + I.moon + '</button><button data-act="logout" aria-label="Sign out" title="Sign out">' + I.out + '</button></div></aside>' +
     '<main><div class="topbar"><button data-act="nav-open" aria-label="Open menu">' + I.menu + '</button><img class="wm" src="' + WORDMARK + '" alt="' + esc(S.brand.singkatan || 'KSSPL') + '">' +
     '<span class="row" style="gap:2px;flex-wrap:nowrap">' + (lpOnly() ? '' : '<button data-act="cari" aria-label="Search">' + I.search + '</button>') + '<button data-act="dark" aria-label="Dark mode">' + I.moon + '</button></span></div><div class="wrap" id="view"></div></main>' +
-    (ajk() || lpOnly() ? '<nav class="tabbar" id="tabbar" aria-label="Quick menu"></nav>' : '') + '</div>';
+    '<nav class="tabbar" id="tabbar" aria-label="Main menu"></nav>' + '</div>';
   renderNav();
 }
 
@@ -419,8 +419,12 @@ function renderNav() {
     (badge[k] ? '<span class="badge">' + badge[k] + '</span>' : '') + '</button>').join('');
   const tb = $('#tabbar');
   const tabs = lpOnly() ? [['rumahEc', 'Home', I.home]].concat(ec() ? [['budgetBaru', 'Request', I.budget]] : []).concat([['kalendar', 'Calendar', I.cal], ['tetapan', 'Profile', I.user]])
-    : [['rumah', 'Home', I.home], ['budgetBaru', 'Request', I.budget], ['budget', 'Requests', I.lulus], ['resit', 'Receipts', I.resit], ['tetapan', 'Profile', I.user]];
-  if (tb) tb.innerHTML = tabs.map(([k, l, ic]) => '<button data-act="go" data-v="' + k + '" class="' + (active === k ? 'on' : '') + '">' + ic + '<span>' + l + '</span></button>').join('');
+    : ajk() ? [['rumah', 'Home', I.home], ['budgetBaru', 'Request', I.budget], ['budget', 'Requests', I.lulus], ['resit', 'Receipts', I.resit]]
+    : [['dashboard', 'Home', I.dash], ['papan', 'Board', I.board], ['resit', 'Receipts', I.resit], ['transaksi', 'Accounts', I.akaun]];
+  if (lpOnly()) tabs.pop();
+  tabs.push(['__more', 'More', I.menu]);
+  if (tb) tb.innerHTML = tabs.map(([k, l, ic]) => k === '__more' ? '<button data-act="nav-open" aria-label="More">' + ic + '<span>' + l + '</span></button>'
+    : '<button data-act="go" data-v="' + k + '" class="' + (active === k ? 'on' : '') + '"' + (active === k ? ' aria-current="page"' : '') + '>' + ic + (badge[k] ? '<i class="tb-badge">' + badge[k] + '</i>' : '') + '<span>' + l + '</span></button>').join('');
 }
 
 function setNav(open) {

@@ -1,6 +1,6 @@
 /* KSSPL app service worker: keeps the screens on the phone; Firebase shows notifications. Data is never cached here. */
-const V = 'ksspl-155ce19a8a';
-const SHELL = ['./', 'index.html', 'app.js?v=155ce19a8a', 'manifest.webmanifest', 'icon-192.png', 'apple-touch-icon.png'];
+const V = 'ksspl-2c7f710df9';
+const SHELL = ['./', 'index.html', 'app.js?v=2c7f710df9', 'manifest.webmanifest', 'icon-192.png', 'apple-touch-icon.png'];
 importScripts('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js', 'https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js');
 firebase.initializeApp({"apiKey": "AIzaSyD9CNwVdqkGWPeLyossiB8s4mtaX02Y58o", "authDomain": "ksspl-app-667fc.firebaseapp.com", "projectId": "ksspl-app-667fc", "storageBucket": "ksspl-app-667fc.firebasestorage.app", "messagingSenderId": "395508441106", "appId": "1:395508441106:web:b21a27dc2b4926b60fb8cb"});
 firebase.messaging();
