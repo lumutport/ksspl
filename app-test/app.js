@@ -28,7 +28,7 @@ document.addEventListener('error', e => { const t = e.target; if (t && t.tagName
 
 async function bukaFail(url) {
   const w = window.open('', '_blank');
-  try { if (w) w.document.write('<p style="font-family:sans-serif;padding:24px;color:#1F4B4C">Opening file…</p>'); } catch (e) { }
+  try { if (w) w.document.write('<p style="font-family:sans-serif;padding:24px;color:#004E50">Opening file…</p>'); } catch (e) { }
   try {
     const f = await run('Opening file…', () => call('lihatFail', { url }));
     const bin = atob(f.data), arr = new Uint8Array(bin.length);
@@ -316,7 +316,7 @@ async function boot() {
 
 function logoHtml(cls) {
   return S.brand.logo ? '<img class="' + cls + '" src="' + S.brand.logo + '" alt="Logo ' + esc(S.brand.namaKelab) + '">'
-    : '<div class="' + cls + ' ph" style="display:flex;align-items:center;justify-content:center;color:#1F4B4C;font-weight:800">' + esc(S.brand.singkatan || 'KSSPL') + '</div>';
+    : '<div class="' + cls + ' ph" style="display:flex;align-items:center;justify-content:center;color:#004E50;font-weight:800">' + esc(S.brand.singkatan || 'KSSPL') + '</div>';
 }
 function taglineHtml() {
   return S.brand.taglineImg ? '<img src="' + S.brand.taglineImg + '" alt="' + esc(S.brand.tagline) + '">'
@@ -406,7 +406,7 @@ function renderShell() {
     '<div class="me"><div class="avatar">' + esc(initials(S.user.nama)) + '</div><div class="t"><b>' + esc(S.user.nama) + '</b><small>' + esc(roleEn(S.user.jawatan)) + '</small></div>' +
     '<button data-act="dark" aria-label="Dark mode" title="Dark mode">' + I.moon + '</button><button data-act="logout" aria-label="Sign out" title="Sign out">' + I.out + '</button></div></aside>' +
     '<main><div class="topbar"><button data-act="nav-open" aria-label="Open menu">' + I.menu + '</button><img class="wm" src="' + WORDMARK + '" alt="' + esc(S.brand.singkatan || 'KSSPL') + '">' +
-    '<span class="row" style="gap:2px;flex-wrap:nowrap">' + (lpOnly() ? '' : '<button data-act="cari" aria-label="Search">' + I.search + '</button>') + '<button data-act="dark" aria-label="Dark mode">' + I.moon + '</button></span></div><div class="wrap" id="view"></div></main>' +
+    '<span class="row" style="gap:2px;flex-wrap:nowrap">' + (lpOnly() ? '' : '<button data-act="cari" aria-label="Search">' + I.search + '</button>') + '<button class="av-btn" data-act="nav-open" aria-label="Profile and menu">' + esc(initials(S.user.nama)) + '</button></span></div><div class="wrap" id="view"></div></main>' +
     '<nav class="tabbar" id="tabbar" aria-label="Main menu"></nav>' + '</div>';
   renderNav();
 }
@@ -419,14 +419,32 @@ function renderNav() {
     (badge[k] ? '<span class="badge">' + badge[k] + '</span>' : '') + '</button>').join('');
   const tb = $('#tabbar');
   const tabs = lpOnly() ? [['rumahEc', 'Home', I.home]].concat(ec() ? [['budgetBaru', 'Request', I.budget]] : []).concat([['kalendar', 'Calendar', I.cal], ['tetapan', 'Profile', I.user]])
-    : ajk() ? [['rumah', 'Home', I.home], ['budgetBaru', 'Request', I.budget], ['budget', 'Requests', I.lulus], ['resit', 'Receipts', I.resit]]
-    : [['dashboard', 'Home', I.dash], ['papan', 'Board', I.board], ['resit', 'Receipts', I.resit], ['transaksi', 'Accounts', I.akaun]];
-  if (lpOnly()) tabs.pop();
+    : ajk() ? [['rumah', 'Home', I.home], ['budget', 'Requests', I.lulus], ['resit', 'Receipts', I.resit]]
+    : [['dashboard', 'Home', I.dash], ['papan', 'Requests', I.board], ['resit', 'Receipts', I.resit]];
+  if (lpOnly()) tabs.splice(1, tabs.length - 1, ['kalendar', 'Calendar', I.cal]);
+  if (plusPilihan().length) tabs.splice(lpOnly() ? 1 : 2, 0, ['__plus', 'New', '']);
   tabs.push(['__more', 'More', I.menu]);
-  if (tb) tb.innerHTML = tabs.map(([k, l, ic]) => k === '__more' ? '<button data-act="nav-open" aria-label="More">' + ic + '<span>' + l + '</span></button>'
+  if (tb) tb.innerHTML = tabs.map(([k, l, ic]) => k === '__plus' ? '<button class="tb-plus" data-act="tb-plus" aria-label="New request or receipt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>' : k === '__more' ? '<button data-act="nav-open" aria-label="More">' + ic + '<span>' + l + '</span></button>'
     : '<button data-act="go" data-v="' + k + '" class="' + (active === k ? 'on' : '') + '"' + (active === k ? ' aria-current="page"' : '') + '>' + ic + (badge[k] ? '<i class="tb-badge">' + badge[k] + '</i>' : '') + '<span>' + l + '</span></button>').join('');
 }
 
+function plusPilihan() {
+  const o = [];
+  if ((lpOnly() && ec()) || (!lpOnly() && !audit())) o.push(['budgetBaru', 'Request a budget', 'Program or buying items', I.budget]);
+  if (!lpOnly() || ec()) o.push(['resit', 'Add a receipt', 'Pick the event, then snap it', I.resit]);
+  return o;
+}
+function bukaPlus() {
+  tutupSheet();
+  const w = document.createElement('div'); w.className = 'ash';
+  w.innerHTML = '<div class="ash-bg" data-act="sheet-close"></div><div class="ash-p" role="dialog" aria-label="Create new"><i class="ash-g" aria-hidden="true"></i><h3>Create new</h3>' +
+    plusPilihan().map(([v, t, d, ic]) => '<button class="ash-o" data-act="sheet-go" data-v="' + v + '"><span class="ic">' + ic + '</span><span><b>' + t + '</b><small>' + d + '</small></span></button>').join('') + '</div>';
+  document.body.appendChild(w);
+  requestAnimationFrame(() => requestAnimationFrame(() => w.classList.add('on')));
+}
+function tutupSheet() {
+  document.querySelectorAll('.ash').forEach(w => { w.classList.remove('on'); setTimeout(() => w.remove(), 260); });
+}
 function setNav(open) {
   S.navOpen = open;
   const side = $('#side'), scrim = $('.scrim');
@@ -574,7 +592,7 @@ function sigPad(cv) {
   let c = null; try { c = cv && cv.getContext('2d'); } catch (e) { }
   if (!c) return { clear() { }, png: () => '' };
   const r = () => cv.getBoundingClientRect(); let on = false, any = false;
-  const fit = () => { const b = r(); cv.width = b.width * 2; cv.height = b.height * 2; c.scale(2, 2); c.lineWidth = 2.2; c.lineCap = 'round'; c.strokeStyle = '#17302F'; };
+  const fit = () => { const b = r(); cv.width = b.width * 2; cv.height = b.height * 2; c.scale(2, 2); c.lineWidth = 2.2; c.lineCap = 'round'; c.strokeStyle = '#0B2B2C'; };
   fit();
   const pt = e => { const b = r(); const t = e.touches ? e.touches[0] : e; return [t.clientX - b.left, t.clientY - b.top]; };
   const down = e => { on = true; any = true; const [x, y] = pt(e); c.beginPath(); c.moveTo(x, y); e.preventDefault(); };
@@ -635,7 +653,7 @@ function budRow(i) {
     '<b class="tot">RM 0.00</b><button type="button" class="rm" data-act="bud-rm" aria-label="Remove item">×</button></div>';
 }
 function budCat(k, rows) {
-  return '<section class="cat" data-k="' + k + '"><div class="ch"><span class="lt">' + k + '</span><span class="nm">' + esc(KAT_NAMA[k]) + '</span><b class="sub" style="font-family:\'Barlow Condensed\',sans-serif;font-size:19px;color:#1F4B4C">RM 0.00</b>' +
+  return '<section class="cat" data-k="' + k + '"><div class="ch"><span class="lt">' + k + '</span><span class="nm">' + esc(KAT_NAMA[k]) + '</span><b class="sub" style="font-family:\'Barlow Condensed\',sans-serif;font-size:19px;color:#004E50">RM 0.00</b>' +
     '<button type="button" class="crm" data-act="bud-cat-rm" aria-label="Remove ' + esc(KAT_NAMA[k]) + '">✕</button></div>' +
     '<div class="rows">' + (rows && rows.length ? rows : [k === 'E' ? { perkara: 'Contingency' } : {}]).map(budRow).join('') + '</div>' +
     '<div class="cf"><button type="button" data-act="bud-add">+ Add item</button></div></section>';
@@ -755,10 +773,10 @@ function budgetPrintHtml(d) {
     return '<h3>' + esc(g.n).toUpperCase() + '</h3><table><tr><th style="width:30px"></th><th>Item</th><th class="r">Qty</th><th class="r">Unit (RM)</th><th class="r">Total (RM)</th></tr>' + rows +
       '<tr class="st"><td></td><td colspan="3">Subtotal ' + esc(g.n) + '</td><td class="r">' + money(st) + '</td></tr></table>';
   }).join('');
-  return '<!doctype html><html><head><meta charset="utf-8"><title>Budget ' + esc(d.aktiviti) + '</title><style>body{font-family:Arial,sans-serif;color:#17302F;margin:28px;font-size:12px}h1{font-size:18px;margin:0;color:#1F4B4C}h3{color:#1F4B4C;margin:18px 0 6px}table{width:100%;border-collapse:collapse}th{background:#1F4B4C;color:#fff;padding:6px;text-align:left}td{padding:5px 6px;border-bottom:1px solid #e5e1da}.r{text-align:right}.k td{font-weight:bold;background:#F4F1EC}.st td{font-weight:bold}.gt{margin-top:14px;text-align:right;font-size:16px;font-weight:bold;color:#B84A3F}.sig{display:flex;gap:24px;margin-top:40px}.sig>div{flex:1}.top{display:flex;gap:14px;align-items:center;border-bottom:4px solid #1F4B4C;padding-bottom:12px;margin-bottom:12px}.top img{width:60px;height:60px;border-radius:50%}</style></head><body>' +
+  return '<!doctype html><html><head><meta charset="utf-8"><title>Budget ' + esc(d.aktiviti) + '</title><style>body{font-family:Arial,sans-serif;color:#0B2B2C;margin:28px;font-size:12px}h1{font-size:18px;margin:0;color:#004E50}h3{color:#004E50;margin:18px 0 6px}table{width:100%;border-collapse:collapse}th{background:#004E50;color:#fff;padding:6px;text-align:left}td{padding:5px 6px;border-bottom:1px solid #e5e1da}.r{text-align:right}.k td{font-weight:bold;background:#F1F6F5}.st td{font-weight:bold}.gt{margin-top:14px;text-align:right;font-size:16px;font-weight:bold;color:#B84A3F}.sig{display:flex;gap:24px;margin-top:40px}.sig>div{flex:1}.top{display:flex;gap:14px;align-items:center;border-bottom:4px solid #004E50;padding-bottom:12px;margin-bottom:12px}.top img{width:60px;height:60px;border-radius:50%}</style></head><body>' +
     '<div class="top">' + (S.brand.logo ? '<img src="' + S.brand.logo + '">' : '') + '<div><h1>' + esc(S.brand.namaKelab || 'KSSPL') + '</h1><div>' + (d.akaun === LP ? 'LUMUT PORT EVENT BUDGET: ' : 'BUDGET: ') + esc(d.aktiviti).toUpperCase() + '</div><div>Date: ' + fmtDate(d.tarikhEvent) + (d.tempat ? ' · Venue: ' + esc(d.tempat) : '') + '</div></div></div>' +
     body + '<div class="gt">GRAND TOTAL RM ' + money(tot) + '</div>' +
-    (() => { const t = d.ttd || {}; const box = (lbl, per, o) => '<div><div style="height:60px">' + (o && o.img ? '<img src="' + o.img + '" style="max-height:58px">' : '') + '</div><div style="border-top:1px solid #17302F;padding-top:6px"><b>' + lbl + '</b><br>' + per + '<br>' + esc(o && o.nama || '') + (o && o.masa ? '<br><span style="font-size:10px;color:#666">' + esc(o.masa) + '</span>' : '') + '</div></div>';
+    (() => { const t = d.ttd || {}; const box = (lbl, per, o) => '<div><div style="height:60px">' + (o && o.img ? '<img src="' + o.img + '" style="max-height:58px">' : '') + '</div><div style="border-top:1px solid #0B2B2C;padding-top:6px"><b>' + lbl + '</b><br>' + per + '<br>' + esc(o && o.nama || '') + (o && o.masa ? '<br><span style="font-size:10px;color:#666">' + esc(o.masa) + '</span>' : '') + '</div></div>';
       return '<div class="sig">' + box('Prepared by', 'Requestor', t.pemohon || { nama: d.pemohon }) + (d.akaun === LP ? box('Approved by', 'Senior Manager, Corporate Comm &amp; CSR', t['Pengurus Kanan']) : box('Verified by', 'Treasurer', t['Bendahari']) + box('Approved by', 'President', t['Presiden'])) + '</div>'; })() +
     '</body></html>';
 }
@@ -769,7 +787,7 @@ function budgetItemsTable(b) {
     (g.items.some(i => i.seksyen) ? KAT.map(([k, n]) => {
       const it = g.items.filter(i => (i.seksyen || 'D') === k); if (!it.length) return '';
       const hf = hurufKat(g.items.map(i => i.seksyen || 'D'));
-      return '<tr style="background:#F4F1EC"><td colspan="3"><b>' + hf[k] + ' · ' + n + '</b></td><td class="r"><b>' + money(it.reduce((a, i) => a + i.jumlah, 0)) + '</b></td></tr>' +
+      return '<tr style="background:#F1F6F5"><td colspan="3"><b>' + hf[k] + ' · ' + n + '</b></td><td class="r"><b>' + money(it.reduce((a, i) => a + i.jumlah, 0)) + '</b></td></tr>' +
         it.map(i => '<tr><td>' + esc(i.perkara) + '</td><td class="r">' + esc(i.kuantiti) + '</td><td class="r">' + money(i.harga) + '</td><td class="r">' + money(i.jumlah) + '</td></tr>').join('');
     }).join('') : g.items.map(i => '<tr><td>' + esc(i.perkara) + '</td><td class="r">' + esc(i.kuantiti) + '</td><td class="r">' + money(i.harga) + '</td><td class="r"><b>' + money(i.jumlah) + '</b></td></tr>').join('')) +
     '</tbody></table></div>').join('');
@@ -1143,8 +1161,8 @@ function bbBayarForm() {
 }
 
 /* ---------- Event calendar ---------- */
-const UNIT_WARNA = { 'Futsal': '#1F4B4C', 'Football': '#2E6F5E', 'Badminton': '#3B5BA9', 'Bowling': '#8A4FA0', 'Fishing': '#C26A2E', 'Social': '#B84A3F', 'Netball': '#2F7D8C', 'Pickleball': '#4E7A2E', 'Golf': '#5C6B2E' };
-function warnaUnit(u) { if (UNIT_WARNA[u]) return UNIT_WARNA[u]; const p = ['#1F4B4C', '#3B5BA9', '#8A4FA0', '#C26A2E', '#2E6F5E', '#B84A3F']; let h = 0; String(u).split('').forEach(c => h = (h * 31 + c.charCodeAt(0)) >>> 0); return p[h % p.length]; }
+const UNIT_WARNA = { 'Futsal': '#004E50', 'Football': '#2E6F5E', 'Badminton': '#3B5BA9', 'Bowling': '#8A4FA0', 'Fishing': '#C26A2E', 'Social': '#B84A3F', 'Netball': '#2F7D8C', 'Pickleball': '#4E7A2E', 'Golf': '#5C6B2E' };
+function warnaUnit(u) { if (UNIT_WARNA[u]) return UNIT_WARNA[u]; const p = ['#004E50', '#3B5BA9', '#8A4FA0', '#C26A2E', '#2E6F5E', '#B84A3F']; let h = 0; String(u).split('').forEach(c => h = (h * 31 + c.charCodeAt(0)) >>> 0); return p[h % p.length]; }
 function addDays(ymdStr, n) { const d = new Date(ymdStr + 'T00:00:00'); d.setDate(d.getDate() + n); return ymd(d); }
 VIEWS.kalendar = async (v, p) => {
   const ev = S.kal && p.keep ? S.kal : (S.kal = await call('kalendar'));
@@ -1180,7 +1198,7 @@ VIEWS.kalendar = async (v, p) => {
     '<aside class="calside"><section class="card" style="display:flex;flex-direction:column;gap:4px"><h2>Upcoming</h2>' +
     (up.length ? up.map(e => { const n = Math.max(0, hari(e.tarikh)); return '<button type="button" class="upc" ' + (e.kelab ? 'data-act="ev-view"' : 'data-act="kal-ev" data-m="' + (e.milik ? 1 : 0) + '"') + ' data-id="' + esc(e.id) + '"><span class="ic' + (e.kelab ? ' club' : '') + '" style="background:' + warnaUnit(e.unit) + ';--u:' + warnaUnit(e.unit) + '" title="' + esc(e.unit) + '">' + esc((e.unit || '?').slice(0, 2).toUpperCase()) + '</span><div style="flex:1;display:flex;flex-direction:column"><span style="font-size:14px;font-weight:600">' + esc(e.aktiviti) + '</span><span class="xs muted">' + wd(e.tarikh) + (e.tempat ? ' · ' + esc(e.tempat) : '') + '</span></div><span class="d"' + (n <= 7 ? ' style="color:#B3432F"' : '') + '>' + n + '<small>' + (n === 1 ? 'DAY' : 'DAYS') + '</small></span></button>'; }).join('') : '<div class="small muted" style="padding:10px 0">No upcoming events.</div>') +
     '</section><section class="card" style="display:flex;flex-direction:column;gap:8px"><h2>Legend</h2>' +
-    '<span class="lg"><i style="background:#1F4B4C"></i>Budget event (coloured by unit)</span><span class="lg"><i style="background:#fff;border:1px solid #E3DED6;border-left:4px solid #1F4B4C"></i>Club event (no budget)</span><span class="lg"><i style="border:1.5px dashed #B3432F;background:#FFF8F6"></i>Receipt deadline</span><span class="lg"><i style="background:#E7EFEE;border:1px solid #1F4B4C"></i>Today</span></section></aside></div>';
+    '<span class="lg"><i style="background:#004E50"></i>Budget event (coloured by unit)</span><span class="lg"><i style="background:#fff;border:1px solid #D6E3E0;border-left:4px solid #004E50"></i>Club event (no budget)</span><span class="lg"><i style="border:1.5px dashed #B3432F;background:#FFF8F6"></i>Receipt deadline</span><span class="lg"><i style="background:#DCEEED;border:1px solid #004E50"></i>Today</span></section></aside></div>';
 };
 
 /* ---------- Add event (calendar) ---------- */
@@ -1428,16 +1446,16 @@ VIEWS.resitDetail = async (v, p) => {
   const fsBelum = fsList.filter(x => !x[0]).map(x => x[1]);
   const strip = buka && milik && !b.hantarAkhir && fsBelum.length ? jalur('Before you can do the final submit', fsBelum, 'fs-card', 'Go to final submit') : buka && tutupOk && b.hantarAkhir && sebab.length ? jalur('Before you can close this event', sebab, 'tutup-card', 'Go to close event') : '';
   const stTop = b.status === 'Selesai' ? ['grey', 'Closed & locked'] : b.hantarAkhir ? ['wait', 'Submitted · to verify'] : ['ok', 'Open for receipts'];
-  const av = b.penyumbang.slice(0, 3).map(n => '<span class="avatar" style="width:30px;height:30px;font-size:11px;margin-left:-6px;border:2px solid #1F4B4C">' + esc(initials(n)) + '</span>').join('') + (b.penyumbang.length > 3 ? '<span class="avatar" style="width:30px;height:30px;font-size:11px;margin-left:-6px;border:2px solid #1F4B4C;background:#fff;color:#1F4B4C">+' + (b.penyumbang.length - 3) + '</span>' : '');
+  const av = b.penyumbang.slice(0, 3).map(n => '<span class="avatar" style="width:30px;height:30px;font-size:11px;margin-left:-6px;border:2px solid #004E50">' + esc(initials(n)) + '</span>').join('') + (b.penyumbang.length > 3 ? '<span class="avatar" style="width:30px;height:30px;font-size:11px;margin-left:-6px;border:2px solid #004E50;background:#fff;color:#004E50">+' + (b.penyumbang.length - 3) + '</span>' : '');
   v.innerHTML = '<div class="row between">' + (lpOnly() ? '<button class="btn out sm" data-act="go" data-v="rumahEc">← Lumut Port events</button>' : '<button class="btn out sm" data-act="go" data-v="resit">← All events</button>') + '<span class="chip ' + stTop[0] + '">' + stTop[1] + '</span></div>' +
-    '<section class="hero' + (isLp ? ' lp' : '') + '" style="flex-direction:column;align-items:stretch;gap:14px"><div>' + (isLp ? '<span class="chip" style="background:#fff;color:#1D4E89;font-weight:700;margin-bottom:6px">Lumut Port event</span>' : '') + '<div class="lbl">' + esc(b.id) + ' · Owner: ' + esc(b.pemohonNama) + (isLp && b.unit ? ' · ' + esc(b.unit) : '') + '</div><h1 style="color:#fff">' + esc(b.aktiviti) + '</h1>' +
+    '<section class="hero' + (isLp ? ' lp' : '') + '" style="flex-direction:column;align-items:stretch;gap:14px"><div>' + (isLp ? '<span class="chip" style="background:#fff;color:#1D3F6E;font-weight:700;margin-bottom:6px">Lumut Port event</span>' : '') + '<div class="lbl">' + esc(b.id) + ' · Owner: ' + esc(b.pemohonNama) + (isLp && b.unit ? ' · ' + esc(b.unit) : '') + '</div><h1 style="color:#fff">' + esc(b.aktiviti) + '</h1>' +
     (b.penyumbang.length ? '<div class="row" style="gap:10px;margin-top:6px"><span class="row" style="gap:0;padding-left:6px">' + av + '</span><span class="xs" style="color:#C9DADA">' + b.penyumbang.length + (b.penyumbang.length === 1 ? ' member' : ' members') + ' adding receipts</span></div>' : '') + '</div>' +
     '<div style="background:rgba(0,0,0,.18);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px">' +
     '<div class="row between small"><span style="color:#C9DADA">Receipts / approved budget</span><b>' + rm(b.jumlahResit) + ' / ' + rm(b.had) + '</b></div>' +
     '<div class="progress" style="background:rgba(255,255,255,.15)"><div style="width:' + pct + '%"></div></div>' +
     '</div></section>' + strip +
     (buka && !b.hantarAkhir ? '<div class="note">Receipts can be added anytime after approval, even before the event ends. Final submit by the owner is due <b>&nbsp;14 days after the event&nbsp;</b>' + (b.tarikhAkhirResit ? '(' + fmtDate(b.tarikhAkhirResit) + ')' : '') + '.</div>' : '') +
-    (isLp ? '<div class="note" style="background:#EAF1FA;border-color:#C7D8EE"><b style="color:#1D4E89">Company money.</b>&nbsp;Not in Club Spending, the AGM report or bank reconciliation. The balance goes back to Finance.</div>' : '') +
+    (isLp ? '<div class="note" style="background:#EAF1FA;border-color:#C7D8EE"><b style="color:#1D3F6E">Company money.</b>&nbsp;Not in Club Spending, the AGM report or bank reconciliation. The balance goes back to Finance.</div>' : '') +
     leb + bvaHtml(b) + trailCard(b, buka) +
     '<div class="cols"><div style="flex:3 1 380px;display:flex;flex-direction:column;gap:12px">' +
     (bolehTambah ? '<form class="card form" data-form="resit"><div class="row between"><h2>Add receipt</h2><span class="xs muted">Any member can add</span></div>' +
@@ -1545,7 +1563,7 @@ function trailCard(b, buka) {
     else chip = lewat ? ['no', 'Return ' + rm(h.pegang) + ' to ' + (parent ? parent.nama : 'giver')] : ['wait', 'Holding money'];
     const kids = T.holders.filter(x => sama(x.parent, h.emel));
     return '<div class="tnode' + (sama(h.emel, S.user.emel) ? ' tme' : '') + (chip[0] === 'no' ? ' late' : '') + '">' +
-      '<div class="row" style="gap:10px;flex-wrap:wrap"><span class="avatar" style="width:34px;height:34px;font-size:12px;color:#fff;background:' + (b.akaun === LP && (h.level === 0 || (b.ec && b.ec.some(x => sama(x.emel, h.emel)))) ? '#1D4E89' : '#1F4B4C') + '">' + esc(initials(h.nama)) + '</span>' +
+      '<div class="row" style="gap:10px;flex-wrap:wrap"><span class="avatar" style="width:34px;height:34px;font-size:12px;color:#fff;background:' + (b.akaun === LP && (h.level === 0 || (b.ec && b.ec.some(x => sama(x.emel, h.emel)))) ? '#1D3F6E' : '#004E50') + '">' + esc(initials(h.nama)) + '</span>' +
       '<div style="flex:1;min-width:140px"><b style="font-size:14px">' + esc(h.nama) + (sama(h.emel, S.user.emel) ? ' (you)' : '') + '</b><div class="xs muted">' + (h.level === 0 ? (b.akaun === LP ? 'Top holder · from Finance' : 'Owner · level 0') : (b.akaun === LP && b.ec && b.ec.some(x => sama(x.emel, h.emel)) ? 'Event committee · ' : '') + 'Level ' + h.level + (parent ? ' · from ' + esc(parent.nama) : '')) + '</div></div>' +
       '<span class="chip ' + chip[0] + '">' + chip[1] + '</span></div>' +
       '<div class="tnums"><span>' + (h.level === 0 && b.akaun === LP ? 'From Finance' : 'Received') + '<b>' + money(h.terima) + '</b></span><span>Passed on<b>' + (h.agih ? money(h.agih) : '–') + '</b></span><span>Spent<b>' + money(h.resit) + '</b></span>' +
@@ -1696,7 +1714,7 @@ function akaunSwitch(cur) {
   const lp = cur === LP;
   return '<div role="group" aria-label="Account" class="row" style="gap:4px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;flex-wrap:nowrap">' +
     '<button class="btn sm ' + (lp ? 'ghost' : '') + '" aria-pressed="' + !lp + '" data-act="dash-akaun" data-a="Kelab">Club (KSSPL)</button>' +
-    '<button class="btn sm ' + (lp ? '' : 'ghost') + '" style="' + (lp ? 'background:#1D4E89;color:#fff' : '') + '" aria-pressed="' + lp + '" data-act="dash-akaun" data-a="' + LP + '">Lumut Port events</button></div>';
+    '<button class="btn sm ' + (lp ? '' : 'ghost') + '" style="' + (lp ? 'background:#1D3F6E;color:#fff' : '') + '" aria-pressed="' + lp + '" data-act="dash-akaun" data-a="' + LP + '">Lumut Port events</button></div>';
 }
 function lpPanel(L) {
   const st = b => b.status === 'Selesai' ? ['grey', 'Closed'] : b.status === 'Diluluskan' ? (b.hantarAkhir ? ['wait', 'Submitted · to verify'] : ['ok', 'Open for receipts']) : b.status === 'Perlu Pinda' ? ['no', 'Changes requested'] : /^Menunggu/.test(b.status) ? ['wait', 'Waiting for Senior Manager'] : ['grey', statusEn(b.status)];
@@ -1740,8 +1758,8 @@ VIEWS.rumahEc = async (v) => {
   const d = await call('rumahEc');
   const jam = new Date().getHours(); const salam = jam < 12 ? 'Good morning,' : jam < 19 ? 'Good afternoon,' : 'Good evening,';
   v.innerHTML = '<div><p class="small muted" style="margin:0">' + salam + '</p><h1>' + esc(S.user.nama) + '</h1><span class="chip lp">' + esc(roleEn(S.user.jawatan)) + ' · Lumut Port</span></div>' +
-    (d.giliran.length ? '<section class="card" style="border:2px solid #1D4E89;display:flex;flex-direction:column;gap:8px"><span class="chip lp" style="align-self:flex-start">WAITING FOR YOU</span><h2>Budgets to approve (' + d.giliran.length + ')</h2>' +
-      d.giliran.map(g => '<button class="list-item" data-act="go" data-v="budgetDetail" data-id="' + esc(g.id) + '"><div class="row between"><b style="font-size:14px">' + esc(g.aktiviti) + '</b><b class="display" style="font-size:20px;color:#1D4E89">' + rm(g.jumlah) + '</b></div><span class="xs muted">' + esc([g.pemohon, g.unit, g.tarikh ? fmtDate(g.tarikh) : ''].filter(Boolean).join(' · ')) + '</span></button>').join('') + '</section>' : '') +
+    (d.giliran.length ? '<section class="card" style="border:2px solid #1D3F6E;display:flex;flex-direction:column;gap:8px"><span class="chip lp" style="align-self:flex-start">WAITING FOR YOU</span><h2>Budgets to approve (' + d.giliran.length + ')</h2>' +
+      d.giliran.map(g => '<button class="list-item" data-act="go" data-v="budgetDetail" data-id="' + esc(g.id) + '"><div class="row between"><b style="font-size:14px">' + esc(g.aktiviti) + '</b><b class="display" style="font-size:20px;color:#1D3F6E">' + rm(g.jumlah) + '</b></div><span class="xs muted">' + esc([g.pemohon, g.unit, g.tarikh ? fmtDate(g.tarikh) : ''].filter(Boolean).join(' · ')) + '</span></button>').join('') + '</section>' : '') +
     agihanTunggu(d.agihan) + jagaCard(d.jaga) +
     ((d.pegangan || []).length ? '<section class="card" style="display:flex;flex-direction:column;gap:8px"><h2>Event money I hold</h2>' + d.pegangan.map(x => '<button class="list-item" data-act="go" data-v="resitDetail" data-id="' + esc(x.id) + '"><div class="row between"><b style="font-size:14px">' + esc(x.aktiviti) + '</b><b style="color:#7A4A06">' + rm(x.pegang) + '</b></div><span class="xs muted">Received ' + rm(x.terima) + ' · spent ' + rm(x.resit) + (x.agih ? ' · passed on ' + rm(x.agih) : '') + ' · return balance by ' + fmtDate(x.akhir) + '</span></button>').join('') + '</section>' : '') +
     (d.saya.length ? '<section class="card" style="display:flex;flex-direction:column;gap:8px"><div class="row between"><h2>My requests</h2>' + (ec() ? '<button class="btn coral sm" data-act="go" data-v="budgetBaru">+ Request Budget</button>' : '') + '</div>' + d.saya.map(b => '<button class="list-item" data-act="go" data-v="budgetDetail" data-id="' + esc(b.id) + '"><div class="row between"><b style="font-size:14px">' + esc(b.aktiviti) + '</b>' + statusPill(b.status) + '</div><span class="small muted">' + rm(b.jumlah) + '</span></button>').join('') + '</section>' : '') +
@@ -1792,7 +1810,7 @@ function penyataHtml(b) {
       '<tr class="t"><td colspan="8">' + (beza >= 0 ? 'Refund to club' : 'Exceed (club pays holder)') + '</td><td class="r">' + money(Math.abs(beza)) + '</td></tr></table>' +
       '<div class="sig"><div>Prepared by<br><br><br>' + esc(h) + '</div><div>Verified by<br><br><br>Treasurer</div></div></section>';
   };
-  return '<!doctype html><html><head><meta charset="utf-8"><title>Refund or Exceed · ' + esc(b.aktiviti) + '</title><style>body{font-family:Arial,sans-serif;font-size:11px;color:#17302F;margin:24px}h2{color:#1F4B4C;font-size:15px;margin:0 0 4px}table{width:100%;border-collapse:collapse;margin-top:12px}th{background:#1F4B4C;color:#fff;padding:5px;text-align:left}td{padding:5px;border-bottom:1px solid #e5e1da}.r{text-align:right}.t td{font-weight:bold;background:#F4F1EC}.sig{display:flex;gap:40px;margin-top:40px}.sig div{flex:1;border-top:1px solid #17302F;padding-top:6px}</style></head><body>' +
+  return '<!doctype html><html><head><meta charset="utf-8"><title>Refund or Exceed · ' + esc(b.aktiviti) + '</title><style>body{font-family:Arial,sans-serif;font-size:11px;color:#0B2B2C;margin:24px}h2{color:#004E50;font-size:15px;margin:0 0 4px}table{width:100%;border-collapse:collapse;margin-top:12px}th{background:#004E50;color:#fff;padding:5px;text-align:left}td{padding:5px;border-bottom:1px solid #e5e1da}.r{text-align:right}.t td{font-weight:bold;background:#F1F6F5}.sig{display:flex;gap:40px;margin-top:40px}.sig div{flex:1;border-top:1px solid #0B2B2C;padding-top:6px}</style></head><body>' +
     (holders.length ? holders.map(sheet).join('') : '<p>No receipts paid from an advance.</p>') + (pul.length ? '<p>Refunds already recorded: ' + pul.map(t => rm(t.amaun) + ' (' + fmtDate(t.tarikh) + ')').join(', ') + '</p>' : '') + '</body></html>';
 }
 
@@ -2215,6 +2233,9 @@ const ACT = {
   'go': el => go(el.dataset.v, Object.assign({}, el.dataset.id ? { id: el.dataset.id } : {}, el.dataset.skop ? { skop: el.dataset.skop } : {}, el.dataset.jenis ? { jenis: el.dataset.jenis } : {}, el.dataset.bulan !== undefined ? { bulan: el.dataset.bulan } : {}, el.dataset.akaun !== undefined ? { akaun: el.dataset.akaun } : {}, el.dataset.tahun ? { tahun: el.dataset.tahun } : {}, el.dataset.ym ? { ym: el.dataset.ym } : {}, el.dataset.keep ? { keep: 1 } : {}, el.dataset.q ? { q: el.dataset.q } : {}, el.dataset.unit ? { unit: el.dataset.unit } : {})),
   'back': () => S.prev && S.prev.view !== S.view ? go(S.prev.view, S.prev.params) : go(home()),
   'logout': () => logout(),
+  'tb-plus': () => bukaPlus(),
+  'sheet-close': () => tutupSheet(),
+  'sheet-go': el => { tutupSheet(); ACT.go(el); },
   'push-on': () => mintaPush(),
   'push-tolak': () => { store('ksspl_push_tolak', '1'); go(S.view, S.params); },
   'nav-open': () => setNav(true),
