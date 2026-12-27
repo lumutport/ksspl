@@ -2674,6 +2674,7 @@ function appResit(v, b) {
     v.appendChild(sh);
     v.insertAdjacentHTML('beforeend', '<div class="ev-fab' + (isLp ? ' lp' : '') + '"' + (cur === 'r' ? '' : ' hidden') + '><button type="button" class="btn" data-act="ev-snap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Snap a receipt</button></div>');
   }
+  if (isLp) [...v.children].forEach(c => c.classList.add('evlp'));
 }
 function evTab(t) {
   if (S.bud) S.resitTab = { id: S.bud.id, t: t };
