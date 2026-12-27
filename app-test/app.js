@@ -2667,6 +2667,23 @@ function appResit(v, b) {
   if (form) {
     const hr = form.firstElementChild;
     if (hr) { hr.className = 'ev-sh-h'; hr.innerHTML = '<h2>New receipt</h2><button type="button" data-act="ev-snap-close">Cancel</button>'; }
+    const q = x => form.querySelector(x);
+    const drop = q('label.drop');
+    if (drop) { drop.classList.add('ev-cam'); const t = drop.querySelector('span'); if (t) t.textContent = 'Tap to snap the receipt'; }
+    const amt = q('#r-amt'), F = x => { const e = q(x); return e && e.closest('.f'); };
+    const amtF = F('#r-amt'), tkhF = F('#r-tkh'), kedaiF = F('#r-kedai'), invF = F('#r-inv'), blF = F('#r-bl'), whoF = q('.who') && q('.who').closest('.f');
+    if (amtF && tkhF && kedaiF && invF && blF && whoF) {
+      amtF.classList.add('ev-amt'); amtF.style.maxWidth = '';
+      const lab = amtF.querySelector('label'); if (lab) lab.textContent = 'Amount';
+      const w = document.createElement('div'); w.className = 'ev-amt-in'; w.innerHTML = '<span aria-hidden="true">RM</span>';
+      amt.replaceWith(w); w.appendChild(amt); amt.setAttribute('inputmode', 'decimal'); amt.placeholder = '0.00';
+      tkhF.style.maxWidth = ''; invF.style.maxWidth = '';
+      const r2 = document.createElement('div'); r2.className = 'row'; r2.style.alignItems = 'stretch'; r2.append(tkhF, invF);
+      [blF, whoF].forEach(f => [...f.children].forEach(c => { if (c.tagName === 'SPAN' && c.classList.contains('xs')) c.classList.add('ev-hint'); }));
+      const order = [form.firstElementChild, drop, q('#r-ocr'), amtF, whoF, blF, q('#bl-box'), kedaiF, r2, q('details'), q('button[type=submit]')].filter(Boolean);
+      [...form.children].forEach(c => { if (!order.includes(c) && c.classList.contains('row')) c.remove(); });
+      order.forEach(c => form.appendChild(c));
+    }
     const sh = document.createElement('div');
     sh.className = 'ev-sheet'; sh.hidden = true;
     sh.innerHTML = '<div class="ev-sheet-bg" data-act="ev-snap-close"></div><div class="ev-sheet-p" role="dialog" aria-modal="true" aria-label="New receipt"><i class="ash-g" aria-hidden="true"></i></div>';
@@ -2682,6 +2699,12 @@ function evTab(t) {
   $$('#view .ev-pan').forEach(x => { x.hidden = x.dataset.t !== t; });
   const f = $('#view .ev-fab'); if (f) f.hidden = t !== 'r';
 }
+document.addEventListener('change', e => {
+  const i = e.target; if (!i || !i.matches || !i.matches('.ev-cam input[type=file]')) return;
+  const f = i.files && i.files[0], lab = i.closest('.ev-cam'); if (!f || !lab) return;
+  lab.classList.add('has-file');
+  if (/^image\//.test(f.type)) { try { if (lab._u) URL.revokeObjectURL(lab._u); lab._u = URL.createObjectURL(f); lab.style.setProperty('background-image', 'url("' + lab._u + '")', 'important'); } catch (x) { } }
+}, true);
 ACT['ev-tab'] = el => evTab(el.dataset.t);
 ACT['ev-snap'] = () => { const s = $('#view .ev-sheet'); if (!s) return; s.hidden = false; requestAnimationFrame(() => requestAnimationFrame(() => s.classList.add('on'))); };
 ACT['ev-snap-close'] = () => { const s = $('#view .ev-sheet'); if (!s) return; s.classList.remove('on'); setTimeout(() => { s.hidden = true; }, 260); };
