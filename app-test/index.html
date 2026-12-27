@@ -449,6 +449,51 @@ h1{font-weight:800}
  .side .nav svg{width:22px;height:22px;flex:none;color:#004E50}
  .side .nav .badge{position:absolute;top:8px;right:8px;margin:0}
 }
+/* event receipts screen, as in the concept */
+.ev-top{align-items:center}
+.ev-back{width:44px;height:44px;border-radius:22px;border:0;background:#fff;color:#004E50;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(11,43,44,.08);cursor:pointer;flex:none}
+.ev-back svg{width:22px;height:22px}
+.ev-head{display:flex;flex-direction:column}
+.ev-lp{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#1B2A3A;background:#E8E734;padding:4px 12px;border-radius:999px;margin-bottom:8px}
+.ev-lp:before{content:'';width:6px;height:6px;border-radius:3px;background:#1B2A3A}
+.ev-meta{margin:0;font-size:13px;color:var(--muted)}
+.ev-title{margin:4px 0 14px;font-size:34px;line-height:1.02;font-weight:800;color:#004E50}
+.ev-head.lp .ev-title{color:#1D3F6E}
+.ev-sum{background:#fff;border-radius:22px;padding:16px}
+.ev-sum-row{display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
+.ev-k{margin:0;font-size:12px;color:var(--muted);font-weight:500}
+.ev-big{margin:4px 0 0;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:30px;line-height:1;color:var(--ink);font-variant-numeric:tabular-nums}
+.ev-of{margin:0;font-size:13px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.ev-bar{margin-top:12px;height:8px;border-radius:4px;background:var(--line2);overflow:hidden}.ev-bar i{display:block;height:100%;border-radius:4px;background:#004E50}
+.ev-head.lp .ev-bar i{background:#1D3F6E}
+.ev-stats{margin-top:14px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ev-stats b{display:block;margin-top:2px;font-size:14px;font-variant-numeric:tabular-nums}.ev-stats b.hold{color:#7A4A06}
+.ev-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:4px;background:#E2ECEA;border-radius:14px}
+.ev-seg button{height:38px;border:0;border-radius:10px;background:none;font:600 14px Inter,sans-serif;color:var(--muted);cursor:pointer}
+.ev-seg button[aria-selected=true]{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(11,43,44,.12)}
+.ev-pan{display:flex;flex-direction:column;gap:12px}
+.ev-pan[hidden]{display:none}
+.ev-spacer{height:72px}
+.ev-fab{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 84px);z-index:25;padding:18px 16px 4px;background:linear-gradient(180deg,rgba(241,246,245,0),#F1F6F5 45%)}
+.ev-fab[hidden]{display:none}
+.ev-sheet-p .who{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+.ev-sheet-p .btn.coral:not(:disabled){background:#004E50!important;border-color:#004E50;color:#fff}
+.ev-fab .btn{width:100%;min-height:54px;font-size:16px;font-weight:700;box-shadow:0 8px 24px rgba(0,78,80,.3)}
+.ev-fab .btn svg{width:22px;height:22px;color:#F58276}
+.ev-fab.lp .btn{background:#1D3F6E!important;border-color:#1D3F6E;box-shadow:0 8px 24px rgba(29,63,110,.3)}.ev-fab.lp .btn svg{color:#E8E734}
+@media (min-width:901px){.ev-fab{left:auto;right:32px;bottom:32px;width:320px}.ev-spacer{height:24px}}
+.ev-sheet{position:fixed;inset:0;z-index:95}
+.ev-sheet[hidden]{display:none}
+.ev-sheet-bg{position:absolute;inset:0;background:rgba(11,43,44,.42);opacity:0;transition:opacity .2s ease-out}
+.ev-sheet-p{position:absolute;left:0;right:0;bottom:0;max-height:92dvh;overflow-y:auto;overscroll-behavior:contain;background:#fff;border-radius:28px 28px 0 0;padding:10px 16px calc(env(safe-area-inset-bottom) + 20px);transform:translateY(100%);transition:transform .3s cubic-bezier(.32,.72,0,1);display:flex;flex-direction:column}
+@media (min-width:901px){.ev-sheet-p{left:50%;right:auto;width:560px;margin-left:-280px}}
+.ev-sheet.on .ev-sheet-bg{opacity:1}.ev-sheet.on .ev-sheet-p{transform:none}
+.ev-sheet-p form.card{padding:4px 0 0;background:none;box-shadow:none;border:0}
+.ev-sh-h{display:flex;align-items:center;justify-content:space-between}
+.ev-sh-h h2{font:700 20px Inter,sans-serif;color:var(--ink);margin:0}
+.ev-sh-h button{border:0;background:none;color:#004E50;font:600 15px Inter,sans-serif;padding:10px 0;min-height:44px;cursor:pointer}
+.ev-pan .rrow .ic{width:44px;height:52px;flex:0 0 44px;border-radius:8px;background:repeating-linear-gradient(180deg,#F1F6F5 0 6px,#E2ECEA 6px 7px);color:var(--muted)}
+@media (prefers-reduced-motion:reduce){.ev-sheet-p,.ev-sheet-bg{transition:none!important}}
 @media (prefers-reduced-motion:reduce){.ash-p,.ash-bg,.side{transition:none!important}}
 </style>
 </head>
@@ -457,6 +502,6 @@ h1{font-weight:800}
 <div id="modal-root"></div>
 <div id="toast-root"></div>
 
-<script src="app.js?v=660177ab06" defer></script>
+<script src="app.js?v=d2361b9390" defer></script>
 </body>
 </html>

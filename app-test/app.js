@@ -100,6 +100,7 @@ function jadualRender() {
     if (document.getElementById('busy') || ($('#modal-root') && $('#modal-root').innerHTML.trim())) return;
     const ae = document.activeElement;
     if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
+    if (document.querySelector('.ev-sheet:not([hidden]), .ash')) return;
     S.senyap = true;
     const y = window.scrollY;
     Promise.resolve(go(S.view, S.params)).finally(() => { S.senyap = false; window.scrollTo(0, y); });
@@ -2616,3 +2617,72 @@ document.addEventListener('input', e => {
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#modal-root').innerHTML) closeModal(); });
 
 boot();
+
+/* ---------- App: event receipts laid out as in the concept ---------- */
+const _appResitDetail = VIEWS.resitDetail;
+VIEWS.resitDetail = async (v, p) => {
+  await _appResitDetail(v, p);
+  if (S.bud && S.bud.id === p.id && v.querySelector(':scope > .hero')) { try { appResit(v, S.bud); } catch (e) { console.warn('appResit', e); } }
+};
+function appResit(v, b) {
+  const isLp = b.akaun === LP;
+  const top = v.firstElementChild, hero = v.querySelector(':scope > .hero');
+  const back = top && top.querySelector('button');
+  if (back) { back.className = 'ev-back'; back.setAttribute('aria-label', back.textContent.replace('\u2190', '').trim()); back.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>'; }
+  if (top) top.classList.add('ev-top');
+  const me = b.trail ? b.trail.holders.find(h => sama(h.emel, S.user.emel)) : null;
+  const pct = b.had ? Math.min(100, b.jumlahResit / b.had * 100) : 0;
+  let st = [];
+  if (me && (me.terima > 0.009 || Math.abs(me.pegang) > 0.009)) st.push([isLp && me.level === 0 ? 'From Finance' : 'Received', rm(me.terima)], [isLp && me.level === 0 ? 'Committee holds' : 'I hold', rm(me.pegang), 1]);
+  else st.push(['Receipts', String(b.resit.length)], ['Budget left', rm(Math.max(0, b.had - b.jumlahResit))]);
+  st.push(b.tarikhAkhirResit ? ['Due', fmtDate(b.tarikhAkhirResit)] : ['Status', b.status === 'Selesai' ? 'Closed' : 'Open']);
+  const head = document.createElement('div');
+  head.className = 'ev-head' + (isLp ? ' lp' : '');
+  head.innerHTML = (isLp ? '<span class="ev-lp">Lumut Port event</span>' : '') +
+    '<p class="ev-meta">' + esc([b.id, isLp && b.unit ? b.unit : 'Owner: ' + b.pemohonNama].join(' \u00b7 ')) + '</p><h1 class="ev-title">' + esc(b.aktiviti) + '</h1>' +
+    '<section class="ev-sum"><div class="ev-sum-row"><div><p class="ev-k">Spent of approved budget</p><p class="ev-big">' + rm(b.jumlahResit) + '</p></div><p class="ev-of">of ' + rm(b.had) + '</p></div>' +
+    '<div class="ev-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(pct) + '" aria-label="Spent of approved budget"><i style="width:' + pct + '%"></i></div>' +
+    '<div class="ev-stats">' + st.map(x => '<div><p class="ev-k">' + x[0] + '</p><b' + (x[2] ? ' class="hold"' : '') + '>' + esc(x[1]) + '</b></div>').join('') + '</div></section>';
+  if (hero) hero.replaceWith(head);
+  const h2 = t => [...v.querySelectorAll('section')].find(s => { const x = s.querySelector('h2'); return x && x.textContent.trim().indexOf(t) === 0; });
+  const notes = [...v.querySelectorAll(':scope > .note')];
+  const P = { r: [], m: [], f: [] };
+  notes.forEach(n => { if (/Receipts can be added anytime/.test(n.textContent)) n.remove(); else (/Company money/.test(n.textContent) ? P.m : P.r).push(n); });
+  [h2('Receipts so far'), h2('No-receipt declarations'), h2('Claims to settle')].forEach(x => x && P.r.push(x));
+  [h2('Overspend'), v.querySelector('section.bva'), v.querySelector('#trail-card'), h2('Payments'), h2('Finance advance')].forEach(x => x && P.m.push(x));
+  [h2('Event photos'), v.querySelector('#fs-card')].concat([...v.querySelectorAll('.cols .note')].filter(n => /Submitted by/.test(n.textContent)), [v.querySelector('#tutup-card')]).forEach(x => x && P.f.push(x));
+  const form = v.querySelector('form[data-form="resit"]');
+  const cols = v.querySelector(':scope > .cols');
+  if (cols) [...cols.querySelectorAll(':scope > div > *')].forEach(x => { if (x !== form && ![].concat(P.r, P.m, P.f).includes(x)) P.r.push(x); });
+  const T = [['r', 'Receipts'], ['m', 'Money'], ['f', 'Finish']];
+  const cur = S.resitTab && S.resitTab.id === b.id ? S.resitTab.t : 'r';
+  const seg = document.createElement('div');
+  seg.className = 'ev-seg'; seg.setAttribute('role', 'tablist'); seg.setAttribute('aria-label', 'Event sections');
+  seg.innerHTML = T.map(([k, l]) => '<button type="button" role="tab" data-act="ev-tab" data-t="' + k + '" aria-selected="' + (k === cur) + '">' + l + '</button>').join('');
+  const frag = document.createDocumentFragment();
+  frag.appendChild(seg);
+  T.forEach(([k]) => { const d = document.createElement('div'); d.className = 'ev-pan'; d.dataset.t = k; d.setAttribute('role', 'tabpanel'); d.hidden = k !== cur; P[k].forEach(x => d.appendChild(x)); frag.appendChild(d); });
+  const sp = document.createElement('div'); sp.className = 'ev-spacer'; frag.appendChild(sp);
+  if (cols) cols.replaceWith(frag); else v.appendChild(frag);
+  if (form) {
+    const hr = form.firstElementChild;
+    if (hr) { hr.className = 'ev-sh-h'; hr.innerHTML = '<h2>New receipt</h2><button type="button" data-act="ev-snap-close">Cancel</button>'; }
+    const sh = document.createElement('div');
+    sh.className = 'ev-sheet'; sh.hidden = true;
+    sh.innerHTML = '<div class="ev-sheet-bg" data-act="ev-snap-close"></div><div class="ev-sheet-p" role="dialog" aria-modal="true" aria-label="New receipt"><i class="ash-g" aria-hidden="true"></i></div>';
+    sh.querySelector('.ev-sheet-p').appendChild(form);
+    v.appendChild(sh);
+    v.insertAdjacentHTML('beforeend', '<div class="ev-fab' + (isLp ? ' lp' : '') + '"' + (cur === 'r' ? '' : ' hidden') + '><button type="button" class="btn" data-act="ev-snap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Snap a receipt</button></div>');
+  }
+}
+function evTab(t) {
+  if (S.bud) S.resitTab = { id: S.bud.id, t: t };
+  $$('#view .ev-seg [role=tab]').forEach(x => x.setAttribute('aria-selected', String(x.dataset.t === t)));
+  $$('#view .ev-pan').forEach(x => { x.hidden = x.dataset.t !== t; });
+  const f = $('#view .ev-fab'); if (f) f.hidden = t !== 'r';
+}
+ACT['ev-tab'] = el => evTab(el.dataset.t);
+ACT['ev-snap'] = () => { const s = $('#view .ev-sheet'); if (!s) return; s.hidden = false; requestAnimationFrame(() => requestAnimationFrame(() => s.classList.add('on'))); };
+ACT['ev-snap-close'] = () => { const s = $('#view .ev-sheet'); if (!s) return; s.classList.remove('on'); setTimeout(() => { s.hidden = true; }, 260); };
+const _appLompat = ACT.lompat;
+ACT.lompat = el => { const t = document.getElementById(el.dataset.to); const pan = t && t.closest('.ev-pan'); if (pan && pan.hidden) evTab(pan.dataset.t); _appLompat(el); };
