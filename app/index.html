@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://drive.google.com https://*.google.com https://*.googleusercontent.com https://lumutport.github.io; connect-src 'self' https://script.google.com https://*.googleusercontent.com https://cdn.jsdelivr.net https://tessdata.projectnaptha.com https://www.gstatic.com https://fcmregistrations.googleapis.com https://firebaseinstallations.googleapis.com https://*.googleapis.com; worker-src 'self' blob: https://cdn.jsdelivr.net; frame-src 'self' blob:; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://drive.google.com https://*.google.com https://*.googleusercontent.com https://lumutport.github.io; connect-src 'self' https://api.data.gov.my https://script.google.com https://*.googleusercontent.com https://cdn.jsdelivr.net https://tessdata.projectnaptha.com https://www.gstatic.com https://fcmregistrations.googleapis.com https://firebaseinstallations.googleapis.com https://*.googleapis.com; worker-src 'self' blob: https://cdn.jsdelivr.net; frame-src 'self' blob:; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>KSSPL</title>
 <meta name="theme-color" content="#F1F6F5">
@@ -539,6 +539,28 @@ h1{font-weight:800}
 .ev-pan .rrow .ic{width:44px;height:52px;flex:0 0 44px;border-radius:8px;background:repeating-linear-gradient(180deg,#F1F6F5 0 6px,#E2ECEA 6px 7px);color:var(--muted)}
 @media (prefers-reduced-motion:reduce){.ev-sheet-p,.ev-sheet-bg{transition:none!important}}
 @media (prefers-reduced-motion:reduce){.ash-p,.ash-bg,.side{transition:none!important}}
+/* ---- calendar: weather + public holidays (cuaca.js) ---- */
+.cday{position:relative}.cw-pick{position:absolute;inset:0;border:0;background:none;border-radius:10px;padding:0;cursor:pointer;z-index:0}
+.cw-pick:active{transform:none!important}.cw-pick:focus-visible{outline:3px solid #F58276;outline-offset:1px}
+.cday>.n,.cw-x{position:relative;z-index:1;pointer-events:none}.cday>.n .cadd{pointer-events:auto}.cday>.cev{position:relative;z-index:1}
+.cday.hol:not(.today){background:#FDE7E3;border-color:#F0B5AC}.cday.hol:not(.today) .n{color:#8A3022}.cday.sel{box-shadow:0 0 0 2px #F58276}
+.cw-i{width:20px;height:18px;display:block;flex:none}.cw-ph{font-size:11px;font-weight:700;line-height:1.2;color:#8A3022}.cw-ph i{display:none;font-style:normal}.cw-ph em{font-style:normal}.cday.today .cw-ph{color:#fff}
+#cw-day{display:flex;flex-direction:column;gap:12px}
+.cw-hol{background:#FDE7E3;color:#8A3022;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.4}
+.cw-note{background:#FFF1D6;color:#6E4700;border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.4}.calside .cw-note{margin:0 0 10px}
+.cw-n{display:flex;flex-direction:column;gap:8px}.cw-n:empty{display:none}
+.cw-parts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.cw-parts div{border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:2px}.cw-parts span{font-size:12px;font-weight:600}.cw-parts b{font-size:14px;line-height:1.25}
+.cw-parts .dry{background:#E3F1EA;color:#1A5A42}.cw-parts .wet{background:#FFF1D6;color:#6E4700}
+.cw-warn{background:#FDE7E3;color:#5E1D12;border-radius:14px;padding:12px 14px;font-size:14px;line-height:1.4}.cw-warn summary{cursor:pointer}.cw-warn summary span{display:block}.cw-warn p{margin:8px 0 0;font-size:13px}
+@media (max-width:900px){
+ .cday{height:62px;min-height:62px;padding:5px 4px;align-items:center;gap:3px;overflow:hidden}.cday.sel{overflow:visible}
+ .cday>.n{font-size:14px;line-height:1.1;justify-content:center}.cday .cadd{display:none}
+ .cday>.cev{width:100%;height:5px;min-height:0;flex:none;padding:0;border-radius:3px;font-size:0!important;line-height:0;pointer-events:none;margin-top:auto}.cday>.cev~.cev{display:none}
+ .cday>.cev.club{background:var(--u,#004E50)!important;border:0}.cday>.cev.due{background:#B3432F;border:0}
+ .cday.hol{gap:2px}.cday.hol .cw-i{width:16px;height:14px}
+ .cw-ph{line-height:1}.cw-ph i{display:inline}.cw-ph em{display:none}.calhd{font-size:12px}
+}
+body.dark .cday.hol:not(.today){background:#3B2230;border-color:#6A3444}body.dark .cday.hol:not(.today) .n,body.dark .cw-ph{color:#FFB9AE}
 </style>
 </head>
 <body>
@@ -547,5 +569,6 @@ h1{font-weight:800}
 <div id="toast-root"></div>
 
 <script src="app.js?v=b44f945be7" defer></script>
+<script src="cuaca.js?v=35c689cdf9" defer></script>
 </body>
 </html>
