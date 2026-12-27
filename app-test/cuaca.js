@@ -1,18 +1,18 @@
-/* KSSPL Event Calendar: Perak public holidays + MET Malaysia daily forecast and warnings (Manjung).
+/* KSSPL Event Calendar: public holidays (2027: Lumut Port gazetted list) + MET Malaysia daily forecast and warnings (Manjung).
    Loaded after app.js. Public data only: nothing about the member or their location is sent. */
 (() => {
   const LOC = 'Ds029', BASE = 'https://api.data.gov.my/weather/';
   const HOL = {
     '2026-12-25': 'Christmas Day',
     '2027-01-01': 'New Year', '2027-01-22': 'Thaipusam', '2027-02-06': 'Chinese New Year', '2027-02-07': 'Chinese New Year (second day)',
-    '2027-02-08': 'Chinese New Year (replacement)', '2027-02-24': 'Nuzul Al-Quran', '2027-03-10': 'Hari Raya Puasa', '2027-03-11': 'Hari Raya Puasa (second day)',
+    '2027-02-08': 'Chinese New Year (replacement)', '2027-02-24': 'Nuzul Al-Quran', '2027-03-10': 'Hari Raya Aidilfitri', '2027-03-11': 'Hari Raya Aidilfitri (second day)',
     '2027-05-01': 'Labour Day', '2027-05-17': 'Hari Raya Qurban', '2027-05-20': 'Wesak Day', '2027-06-06': 'Awal Muharam',
-    '2027-06-07': 'Birthday of the Yang di-Pertuan Agong', '2027-06-08': 'Awal Muharam (replacement)', '2027-08-15': 'Maulidur Rasul',
-    '2027-08-16': 'Maulidur Rasul (replacement)', '2027-08-31': 'National Day', '2027-09-16': 'Malaysia Day', '2027-10-28': 'Deepavali',
+    '2027-06-07': 'Birthday of the Yang di-Pertuan Agong', '2027-06-08': 'Awal Muharam (replacement)', '2027-08-15': 'Prophet Muhammad\'s Birthday',
+    '2027-08-16': 'Prophet Muhammad\'s Birthday (replacement)', '2027-08-31': 'National Day', '2027-09-16': 'Malaysia Day', '2027-10-28': 'Deepavali',
     '2027-11-05': 'Birthday of the Sultan of Perak', '2027-12-25': 'Christmas Day'
   };
   const MOVE = ['2027-03-10', '2027-03-11', '2027-05-17', '2027-10-28'];
-  const holNote = k => /replacement/.test(HOL[k]) ? 'Expected replacement day. Check the official notice.' : MOVE.includes(k) ? 'Perak public holiday. The date may still change.' : 'Perak public holiday.';
+  const holNote = k => /replacement/.test(HOL[k]) ? 'Replacement holiday, because it fell on a Sunday.' : MOVE.includes(k) ? 'Lumut Port public holiday. The date may still change.' : k < '2027' ? 'Public holiday.' : 'Lumut Port public holiday.';
 
   /* ---------- data ---------- */
   const W = { f: null, w: null, sibuk: false, gagal: false };
@@ -126,7 +126,7 @@
       const n = notaRibut(e.tarikh < today ? today : e.tarikh, e.masa); if (n) b.insertAdjacentHTML('afterend', '<div class="cw-note">If outdoors: ' + esc(n) + '</div>');
     });
     const lg = $$('.calside .lg', v).pop();
-    if (lg && !$('.cw-lg', v)) lg.insertAdjacentHTML('afterend', '<span class="lg cw-lg"><i style="background:#FDE7E3;border:1px solid #F0B5AC"></i>PH: Perak public holiday</span><span class="lg">' + ikon(true) + 'Storms forecast</span><span class="lg">' + ikon(false) + 'Rain forecast</span>');
+    if (lg && !$('.cw-lg', v)) lg.insertAdjacentHTML('afterend', '<span class="lg cw-lg"><i style="background:#FDE7E3;border:1px solid #F0B5AC"></i>PH: public holiday</span><span class="lg">' + ikon(true) + 'Storms forecast</span><span class="lg">' + ikon(false) + 'Rain forecast</span>');
     $$('.cw-warn', v).forEach(x => x.remove());
     const jam = t => new Date(ms(t)).toLocaleString('en-GB', { timeZone: 'Asia/Kuala_Lumpur', weekday: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
     $('.calwrap', v).insertAdjacentHTML('beforebegin', amaranKini().map(x => '<details class="cw-warn" role="status"><summary><b>' + esc(x.t) + '</b><span>Until ' + esc(jam(x.b)) + '. MET Malaysia.' + (/thunder/i.test(x.t) ? ' Outdoor event? Move everyone into a building or a car.' : '') + '</span></summary><p>' + esc(x.x) + '</p></details>').join(''));
