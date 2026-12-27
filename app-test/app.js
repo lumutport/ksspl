@@ -2705,6 +2705,55 @@ document.addEventListener('change', e => {
   lab.classList.add('has-file');
   if (/^image\//.test(f.type)) { try { if (lab._u) URL.revokeObjectURL(lab._u); lab._u = URL.createObjectURL(f); lab.style.setProperty('background-image', 'url("' + lab._u + '")', 'important'); } catch (x) { } }
 }, true);
+/* ---------- App: request board as a list on phones ---------- */
+const _appPapan = VIEWS.papan;
+VIEWS.papan = async (v, p) => {
+  if (!matchMedia('(max-width:900px)').matches) return _appPapan(v, p);
+  const rows = await call('papan');
+  const STG = [['w', 'Waiting', ['PenBendahari', 'Bendahari', 'Presiden']], ['r', 'Running', ['Resit']], ['c', 'Closing', ['Semak']], ['d', 'Done', ['Selesai']]];
+  const unit = (p && p.unit) || '';
+  const pool = rows.filter(r => !unit || r.unit === unit);
+  const n = k => pool.filter(r => STG.find(x => x[0] === k)[2].includes(r.col)).length;
+  const stg = (p && p.jenis) || (n('w') ? 'w' : n('r') ? 'r' : n('c') ? 'c' : 'd');
+  const cols = STG.find(x => x[0] === stg)[2];
+  const jaw = S.user.jawatan;
+  const mine = r => (r.status === 'Menunggu Penolong Bendahari' && jaw === 'Penolong Bendahari') || (r.status === 'Menunggu Bendahari' && jaw === 'Bendahari') ||
+    (r.status === 'Menunggu Presiden' && jaw === 'Presiden') || (r.status === 'Menunggu Pengurus Kanan' && sm()) || (r.status === 'Perlu Pinda' && r.milik) || (r.col === 'Semak' && can(KEWANGAN));
+  const list = pool.filter(r => cols.includes(r.col));
+  const units = [...new Set(rows.map(r => r.unit).filter(Boolean))].sort();
+  const steps = r => {
+    const flow = r.akaun === LP ? ['Presiden'] : r.jenis === 'Barang' ? ['PenBendahari', 'Bendahari', 'Presiden'] : ['Bendahari', 'Presiden'];
+    const at = flow.indexOf(r.col); if (at < 0) return '';
+    return '<span class="pp-steps" aria-label="Step ' + (at + 1) + ' of ' + flow.length + '">' + flow.map((x, i) => '<i class="' + (i <= at ? 'd' : '') + '"></i>').join('') + '</span>';
+  };
+  const right = r => r.col === 'Resit' ? (r.jenis === 'Barang' ? (r.terima ? 'received' : 'to pay / receive') : r.resit + ' receipts \u00b7 due ' + fmtDate(r.akhir))
+    : r.col === 'Selesai' ? fmtDate(r.tarikh) : r.col === 'Semak' ? 'to verify' : (r.status === 'Perlu Pinda' ? 'changes asked \u00b7 ' : '') + (r.hari ? r.hari + (r.hari === 1 ? ' day' : ' days') : 'today');
+  const item = r => {
+    const to = r.jenis !== 'Barang' && ['Resit', 'Semak', 'Selesai'].includes(r.col) ? 'resitDetail' : 'budgetDetail';
+    return '<div class="pp-item' + (r.akaun === LP ? ' lp' : '') + '" data-q="' + esc([r.aktiviti, r.pemohon, r.unit, r.id, r.jumlah].join(' ').toLowerCase()) + '"><button class="pp-row" data-act="go" data-v="' + to + '" data-id="' + esc(r.id) + '"><span class="m"><b>' + esc(r.aktiviti) + '</b><small>' + esc(r.pemohon) + (r.unit ? ' \u00b7 ' + esc(r.unit) : '') + '</small>' +
+      (r.akaun === LP ? '<span class="pp-lp">Lumut Port</span>' : '') + (stg === 'w' ? steps(r) : '') + '</span><span class="r"><b>' + rm(r.jumlah).replace('RM ', '') + '</b><small class="' + (r.merah ? 'late' : '') + '">' + esc(right(r)) + '</small></span></button>' +
+      (r.col === 'Selesai' && !audit() && r.jenis !== 'Barang' ? '<button class="pp-copy" data-act="salin" data-id="' + esc(r.id) + '">Copy for next year</button>' : '') + '</div>';
+  };
+  const block = (title, arr, me) => arr.length ? '<p class="pp-h' + (me ? ' mine' : '') + '">' + title + '</p><div class="pp-list">' + arr.map(item).join('') + '</div>' : '';
+  const a = list.filter(mine), b = list.filter(r => !mine(r));
+  v.innerHTML = '<h1>Requests</h1>' +
+    '<div class="pp-search"><label class="pp-q"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg><input id="pp-q" type="search" placeholder="Search requests" aria-label="Search requests" autocomplete="off"></label>' +
+    (units.length > 1 ? '<select class="pp-unit" data-change="pp-unit" aria-label="Unit"><option value="">All units</option>' + units.map(u => '<option' + (u === unit ? ' selected' : '') + '>' + esc(u) + '</option>').join('') + '</select>' : '') + '</div>' +
+    '<div class="pp-st" role="tablist" aria-label="Stage">' + STG.map(([k, l]) => '<button role="tab" aria-selected="' + (k === stg) + '" class="' + (k === stg ? 'on' : '') + '" data-act="go" data-v="papan" data-jenis="' + k + '"' + (unit ? ' data-unit="' + esc(unit) + '"' : '') + '>' + l + (n(k) ? ' <span>' + n(k) + '</span>' : '') + '</button>').join('') + '</div>' +
+    (list.length ? block(stg === 'c' ? 'To verify' : 'Your turn', a, true) + block(a.length ? (stg === 'w' ? 'With others' : 'Others') : '', b, false) : '<div class="pp-list"><div class="pp-empty">Nothing here right now.</div></div>') +
+    (list.some(r => r.merah) ? '<p class="xs muted" style="margin:0">Red = waiting over 3 days or receipts 14+ days late (Exco gets notified).</p>' : '');
+  if (!a.length) { const h = v.querySelector('.pp-h:not(.mine)'); if (h && !h.textContent) h.remove(); }
+};
+document.addEventListener('input', e => {
+  if (!e.target || e.target.id !== 'pp-q') return;
+  const q = e.target.value.trim().toLowerCase();
+  $$('#view .pp-item').forEach(x => { x.hidden = !!q && x.dataset.q.indexOf(q) < 0; });
+  $$('#view .pp-list').forEach(l => { const any = [...l.querySelectorAll('.pp-item')].some(x => !x.hidden); l.hidden = !any; const h = l.previousElementSibling; if (h && h.classList.contains('pp-h')) h.hidden = !any; });
+});
+document.addEventListener('change', e => {
+  if (!e.target || !e.target.matches || !e.target.matches('.pp-unit')) return;
+  go('papan', Object.assign({}, S.params.jenis ? { jenis: S.params.jenis } : {}, e.target.value ? { unit: e.target.value } : {}));
+});
 ACT['ev-tab'] = el => evTab(el.dataset.t);
 ACT['ev-snap'] = () => { const s = $('#view .ev-sheet'); if (!s) return; s.hidden = false; requestAnimationFrame(() => requestAnimationFrame(() => s.classList.add('on'))); };
 ACT['ev-snap-close'] = () => { const s = $('#view .ev-sheet'); if (!s) return; s.classList.remove('on'); setTimeout(() => { s.hidden = true; }, 260); };
