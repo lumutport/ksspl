@@ -375,7 +375,8 @@ html{-webkit-tap-highlight-color:transparent}
 body{overscroll-behavior-y:none}
 .topbar{padding-top:calc(env(safe-area-inset-top) + 10px)!important}
 .tabbar{padding-bottom:calc(env(safe-area-inset-bottom) + 6px)!important}
-input,select,textarea{font-size:16px}
+/* 16px or more: below that iPhone zooms in on focus and stays zoomed */
+input,select,textarea,.f input,.f select,.f textarea,.items .it input,.cat .bi input,.catadd select{font-size:16px}
 /* feel like an app, not a web page */
 html{-webkit-text-size-adjust:100%;overscroll-behavior:none}
 html,body{overflow-x:clip}
@@ -568,6 +569,7 @@ h1{font-weight:800}
  .cw-ph{line-height:1}.cw-ph i{display:inline}.cw-ph em{display:none}.calhd{font-size:12px}
 }
 body.dark .cday.hol:not(.today){background:#3B2230;border-color:#6A3444}body.dark .cday.hol:not(.today) .n,body.dark .cw-ph{color:#FFB9AE}
+body::after{content:"TEST";position:fixed;top:calc(env(safe-area-inset-top) + 2px);left:50%;transform:translateX(-50%);z-index:70;background:#F58276;color:#0B2B2C;font:700 11px/1 Inter,sans-serif;padding:4px 8px;border-radius:999px;pointer-events:none}
 </style>
 </head>
 <body>
