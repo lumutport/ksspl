@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://drive.google.com https://*.google.com https://*.googleusercontent.com https://lumutport.github.io; connect-src 'self' https://api.data.gov.my https://script.google.com https://*.googleusercontent.com https://cdn.jsdelivr.net https://tessdata.projectnaptha.com https://www.gstatic.com https://fcmregistrations.googleapis.com https://firebaseinstallations.googleapis.com https://*.googleapis.com; worker-src 'self' blob: https://cdn.jsdelivr.net; frame-src 'self' blob:; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://drive.google.com https://*.google.com https://*.googleusercontent.com https://lumutport.github.io; connect-src 'self' https://api.data.gov.my https://api.open-meteo.com https://script.google.com https://*.googleusercontent.com https://cdn.jsdelivr.net https://tessdata.projectnaptha.com https://www.gstatic.com https://fcmregistrations.googleapis.com https://firebaseinstallations.googleapis.com https://*.googleapis.com; worker-src 'self' blob: https://cdn.jsdelivr.net; frame-src 'self' blob:; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>KSSPL TEST</title>
 <meta name="theme-color" content="#F1F6F5">
@@ -552,6 +552,13 @@ h1{font-weight:800}
 .cw-parts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.cw-parts div{border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:2px}.cw-parts span{font-size:12px;font-weight:600}.cw-parts b{font-size:14px;line-height:1.25}
 .cw-parts .dry{background:#E3F1EA;color:#1A5A42}.cw-parts .wet{background:#FFF1D6;color:#6E4700}
 .cw-warn{background:#FDE7E3;color:#5E1D12;border-radius:14px;padding:12px 14px;font-size:14px;line-height:1.4}.cw-warn summary{cursor:pointer}.cw-warn summary span{display:block}.cw-warn p{margin:8px 0 0;font-size:13px}
+.cw-tj{background:#fff;border-radius:12px;padding:10px 14px}
+#hj{background:#004E50;color:#fff;border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:10px}#hj h2{color:#fff;margin:0;font-size:26px;line-height:1.1;border:0;padding:0}
+.hj-seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:#003739;border-radius:14px}.hj-seg button{min-height:44px;border:0;border-radius:11px;font:600 14px inherit;font-family:inherit;background:none;color:#fff;cursor:pointer}.hj-seg button[aria-pressed=true]{background:#fff;color:#0B2B2C}
+.hj-s{font-size:13px;color:#DCEEED;line-height:1.4}.hj-k{font-size:12px;color:#DCEEED}.hj-k a{color:#fff}.hj-b{align-self:flex-start;min-height:44px;padding:0 18px;border:0;border-radius:999px;background:#F58276;color:#0B2B2C;font:700 14px inherit;font-family:inherit;cursor:pointer}
+.hj-bars{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}.hj-bars div{display:flex;flex-direction:column;justify-content:flex-end;gap:4px;height:62px}.hj-bars i{border-radius:4px;background:#5E9294}.hj-bars i.w{background:#8FC7F2}.hj-bars span{font-size:12px;line-height:16px;height:16px;color:#DCEEED;white-space:nowrap}
+.hj-ev{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.hj-pin{background:#E3F1EA;color:#1A5A42;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.4}.hj-pin a{color:inherit;font-weight:600}
+.hj-g{display:block;width:100%;text-align:left;min-height:44px;padding:10px 12px;margin:0 0 6px;border:1px solid #C3D4D0;border-radius:12px;background:#fff;color:#0B2B2C;font:14px/1.35 inherit;font-family:inherit;cursor:pointer}
 @media (max-width:900px){
  .cday{height:62px;min-height:62px;padding:5px 4px;align-items:center;gap:3px;overflow:hidden}.cday.sel{overflow:visible}
  .cday>.n{font-size:14px;line-height:1.1;justify-content:center}.cday .cadd{display:none}
@@ -569,6 +576,6 @@ body.dark .cday.hol:not(.today){background:#3B2230;border-color:#6A3444}body.dar
 <div id="toast-root"></div>
 
 <script src="app.js?v=ec0952ff32" defer></script>
-<script src="cuaca.js?v=35c689cdf9" defer></script>
+<script src="cuaca.js?v=9416d261dc" defer></script>
 </body>
 </html>
