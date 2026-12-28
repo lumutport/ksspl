@@ -1,5 +1,6 @@
 /* KSSPL Event Calendar: public holidays (2027: Lumut Port gazetted list) + MET Malaysia daily forecast and warnings (Manjung).
-   Loaded after app.js. Public data only: nothing about the member or their location is sent. */
+   Loaded after app.js. Rain card and venue settings use Open-Meteo.
+   A member's location is rounded to about 1 km before it is sent to Open-Meteo, and is never stored or sent to the club server. */
 (() => {
   const LOC = 'Ds029', BASE = 'https://api.data.gov.my/weather/';
   const HOL = {
@@ -101,7 +102,7 @@
       (f ? '<div class="cw-parts">' + BHG.map(b => '<div class="' + (hujan(f[b[0]]) ? 'wet' : 'dry') + '"><span>' + b[1] + '</span><b>' + esc(en(f[b[0]])) + '</b></div>').join('') + '</div>' +
         '<span class="xs muted">' + esc(f.lo) + '–' + esc(f.hi) + '°C, Manjung. Source: MET Malaysia, ' + esc(new Date(W.f.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })) + '.</span>'
         : k < today ? '' : '<span class="small muted">' + (k > addDays(today, 6) ? 'The forecast appears 7 days before.' : W.gagal ? 'The forecast is not available right now.' : W.f ? 'No forecast for this day yet.' : 'Getting the forecast…') + '</span>') +
-      ev.map(x => '<button type="button" class="upc" data-act="' + (x.e.kelab ? 'ev-view' : 'kal-ev') + '" data-id="' + esc(x.e.id) + '" data-m="' + (x.e.milik ? 1 : 0) + '"><span class="ic" style="background:' + (x.due ? '#B3432F' : warnaUnit(x.e.unit)) + '">' + esc((x.e.unit || '?').slice(0, 2).toUpperCase()) + '</span><span style="flex:1;display:flex;flex-direction:column;min-width:0"><b style="font-size:14px">' + esc((x.due ? 'Receipts due: ' : '') + x.e.aktiviti) + '</b><span class="xs muted">' + esc([x.due ? '' : x.e.masa, x.due ? '' : x.e.tempat].filter(Boolean).join(' · ')) + '</span></span></button>').join('') +
+      ev.map(x => '<button type="button" class="upc" data-act="' + (x.e.kelab ? 'ev-view' : 'kal-ev') + '" data-id="' + esc(x.e.id) + '" data-m="' + (x.e.milik ? 1 : 0) + '"><span class="ic" style="background:' + (x.due ? '#B3432F' : warnaUnit(x.e.unit)) + '">' + esc((x.e.unit || '?').slice(0, 2).toUpperCase()) + '</span><span style="flex:1;display:flex;flex-direction:column;min-width:0"><b style="font-size:14px">' + esc((x.due ? 'Receipts due: ' : '') + x.e.aktiviti) + '</b><span class="xs muted">' + esc([x.due ? '' : x.e.masa, x.due ? '' : x.e.tempat].filter(Boolean).join(' · ')) + '</span></span></button>' + (x.due ? '' : barisAmaran(x.e))).join('') +
       (!ev.length ? '<span class="small muted">No events.</span>' : '') +
       (!audit() ? '<button type="button" class="btn out sm" style="align-self:flex-start" data-act="ev-add" data-t="' + k + '">+ Add event on this day</button>' : '');
   }
@@ -127,7 +128,8 @@
     });
     const lg = $$('.calside .lg', v).pop();
     if (lg && !$('.cw-lg', v)) lg.insertAdjacentHTML('afterend', '<span class="lg cw-lg"><i style="background:#FDE7E3;border:1px solid #F0B5AC"></i>PH: public holiday</span><span class="lg">' + ikon(true) + 'Storms forecast</span><span class="lg">' + ikon(false) + 'Rain forecast</span>');
-    $$('.cw-warn', v).forEach(x => x.remove());
+    $$('.cw-warn,.cw-tj', v).forEach(x => x.remove());
+    if (TINJAUAN[BULAN]) $('.calwrap', v).insertAdjacentHTML('beforebegin', '<div class="cw-tj small"><b>' + namaBulan(BULAN) + ':</b> ' + esc(TINJAUAN[BULAN]) + ' (MET Malaysia outlook)</div>');
     const jam = t => new Date(ms(t)).toLocaleString('en-GB', { timeZone: 'Asia/Kuala_Lumpur', weekday: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
     $('.calwrap', v).insertAdjacentHTML('beforebegin', amaranKini().map(x => '<details class="cw-warn" role="status"><summary><b>' + esc(x.t) + '</b><span>Until ' + esc(jam(x.b)) + '. MET Malaysia.' + (/thunder/i.test(x.t) ? ' Outdoor event? Move everyone into a building or a car.' : '') + '</span></summary><p>' + esc(x.x) + '</p></details>').join(''));
   }
@@ -136,12 +138,128 @@
     await asal(v, p);
     const today = ymd(), ym = p.ym || today.slice(0, 7);
     if (ym !== BULAN || !PILIH) { BULAN = ym; PILIH = ym === today.slice(0, 7) ? today : ym + '-01'; }
-    hias(v); segarCuaca();
+    hias(v); segarCuaca(); lukisHujan(); muatHujan();
   };
   ACT['cw-pick'] = el => {
     PILIH = el.dataset.t; const v = $('#view');
     $$('.cw-pick', v).forEach(b => { const on = b.dataset.t === PILIH; b.setAttribute('aria-pressed', on); b.closest('.cday').classList.toggle('sel', on); });
     $('#cw-day', v).innerHTML = panel(PILIH);
+  };
+
+  /* ---------- rain card: now + 2 hours (Open-Meteo) ---------- */
+  CACHE_OK.add('cuacaEvent'); BACA_SAHAJA.add('cuacaCari');
+  /* Monthly outlook from MET Malaysia's 6-month table: { '2027-02': 'drier than usual' }. Fill from the official PDF. */
+  const TINJAUAN = {};
+  const H = { cw: null, mod: '', pos: null, gps: store('cw:gps') === '1', d: {}, minta: {}, ralat: '' };
+  const jam12 = t => { let [h, m] = t.split(':').map(Number); return (h % 12 || 12) + ':' + String(m).padStart(2, '0') + (h < 12 ? ' am' : ' pm'); };
+  const waktu = (k, j) => new Date(k + 'T' + j + ':00+08:00').getTime();
+  /* The outdoor event that is on now or comes next, with its venue pin. */
+  function eventHujan() {
+    const t = ymd(), n = Date.now();
+    return (S.kal || []).map(e => ({ e, i: H.cw && H.cw[e.id] })).filter(x => x.i && x.i.out && (x.e.tarikhAkhir || x.e.tarikh) >= t)
+      .map(x => { let k = x.e.tarikh > t ? x.e.tarikh : t; if (k === t && n > waktu(t, x.i.tamat)) k = (x.e.tarikhAkhir || x.e.tarikh) > t ? addDays(t, 1) : ''; return { ...x, k }; })
+      .filter(x => x.k).map(x => ({ ...x, mula: waktu(x.k, x.i.mula), tamat: waktu(x.k, x.i.tamat) })).sort((a, b) => a.mula - b.mula)[0] || null;
+  }
+  function jarak(a, b) {
+    const R = 6371000, q = Math.PI / 180, x = Math.sin((b.lat - a.lat) * q / 2) ** 2 + Math.cos(a.lat * q) * Math.cos(b.lat * q) * Math.sin((b.lng - a.lng) * q / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(x));
+  }
+  const sampai = x => !!(x && H.pos && Date.now() >= x.mula - 72e5 && Date.now() <= x.tamat && jarak(H.pos, x.i) <= x.i.r);
+  function modHujan(x) { return H.mod || (sampai(x) || (x && !H.pos) || (x && x.k === ymd() && !H.gps) ? 'event' : 'me'); }
+  function cariPos(tanya) {
+    if (!navigator.geolocation || (!H.gps && !tanya)) return Promise.resolve(false);
+    return new Promise(res => navigator.geolocation.getCurrentPosition(g => { H.pos = { lat: g.coords.latitude, lng: g.coords.longitude }; H.gps = true; H.ralat = ''; store('cw:gps', '1'); res(true); },
+      e => { H.pos = null; H.ralat = e.code === 1 ? 'Location is off for this app. Turn it on in your phone settings.' : 'Could not find your location. Try again outdoors.'; if (e.code === 1) { H.gps = false; store('cw:gps', null); } res(false); }, { timeout: 12000, maximumAge: 12e4 }));
+  }
+  /* Two decimals is about 1 km: enough for rain, and the exact spot never leaves the phone. */
+  async function hujanDi(lat, lng) {
+    const k = lat.toFixed(2) + ',' + lng.toFixed(2);
+    if (H.minta[k] || (H.d[k] && Date.now() - H.d[k].at < 3e5)) return;
+    H.minta[k] = 1;
+    const c = new AbortController(), t = setTimeout(() => c.abort(), 12000);
+    try {
+      const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=' + lat.toFixed(2) + '&longitude=' + lng.toFixed(2) + '&minutely_15=precipitation,weather_code&hourly=precipitation_probability&forecast_minutely_15=9&forecast_hours=4&timezone=Asia%2FKuala_Lumpur', { signal: c.signal, credentials: 'omit' });
+      if (!r.ok) throw new Error(r.status);
+      const j = await r.json(), pr = {}; j.hourly.time.forEach((x, n) => { pr[x.slice(0, 13)] = j.hourly.precipitation_probability[n]; });
+      H.d[k] = { at: Date.now(), s: j.minutely_15.time.map((x, n) => ({ t: x.slice(11, 16), w: waktu(x.slice(0, 10), x.slice(11, 16)), mm: j.minutely_15.precipitation[n] || 0, p: pr[x.slice(0, 13)], z: j.minutely_15.weather_code[n] >= 95 })) };
+    } catch (e) { H.d[k] = { at: Date.now() - 24e4, gagal: true }; }
+    clearTimeout(t); delete H.minta[k]; lukisHujan();
+  }
+  const basah = s => s.mm >= 0.1 && (s.p === undefined || s.p === null || s.p >= 50);
+  function kadHujan() {
+    const x = eventHujan(), mod = modHujan(x), tiba = sampai(x), pin = mod === 'event' ? x && x.i : H.pos;
+    let tajuk, sebab = '', bar = '', btn = '';
+    const di = mod === 'event' ? (x ? 'Venue: ' + x.e.aktiviti : 'Event venue') : 'Near you';
+    if (!pin) {
+      if (mod === 'event') { tajuk = 'No outdoor event with a venue yet'; sebab = 'Tap an event date below, then "Set rain alerts".'; }
+      else { tajuk = 'See rain near you'; sebab = H.ralat || 'Your exact location stays on this phone.'; btn = '<button type="button" class="hj-b" data-act="hj-gps">Use my location</button>'; }
+    } else {
+      const d = H.d[pin.lat.toFixed(2) + ',' + pin.lng.toFixed(2)]; hujanDi(pin.lat, pin.lng);
+      const s = d && d.s ? d.s.filter(q => q.w + 9e5 > Date.now()).slice(0, 8) : [];
+      if (!s.length) { tajuk = d && d.gagal ? 'Rain data is not available right now' : 'Checking for rain…'; }
+      else {
+        const k = s.findIndex(basah), kering = s.findIndex((q, n) => n > 0 && !basah(q)), z = s.some(q => q.z && basah(q)), nama = z ? 'Thunderstorm' : 'Rain';
+        tajuk = k < 0 ? 'Dry for the next 2 hours' : k === 0 ? (kering > 0 ? nama + ' now, easing at about ' + jam12(s[kering].t) : nama + ' for the next 2 hours') : nama + ' likely at about ' + jam12(s[k].t);
+        sebab = z ? 'Outdoor event? Move everyone into a building or a car.' : k >= 0 ? 'Bring an umbrella.' : '';
+        bar = '<div class="hj-bars" role="img" aria-label="' + esc(tajuk) + '">' + s.map((q, n) => '<div><i class="' + (basah(q) ? 'w' : '') + '" style="height:' + Math.max(4, Math.min(42, Math.round(Math.sqrt(q.mm) * 22))) + 'px"></i><span>' + (n % 2 ? '' : jam12(q.t).replace(/ .m$/, '')) + '</span></div>').join('') + '</div>';
+      }
+      if (mod === 'event' && x) sebab += (sebab ? ' ' : '') + (tiba ? 'You are at the venue, so this follows the event.' : x.k === ymd() ? '' : 'The event is on ' + fmtDate(x.k) + '. This shows the venue now.');
+      if (mod === 'me' && x && x.k === ymd()) sebab += (sebab ? ' ' : '') + 'This switches to the event when you arrive.';
+    }
+    const seg = (m, t) => '<button type="button" data-act="hj-mod" data-m="' + m + '" aria-pressed="' + (mod === m) + '">' + t + '</button>';
+    return '<div class="hj-seg">' + seg('me', 'My location') + seg('event', 'Event venue') + '</div><span class="hj-s"><b>' + esc(di) + '</b></span><h2 aria-live="polite">' + esc(tajuk) + '</h2>' + bar +
+      (sebab ? '<span class="hj-s">' + esc(sebab) + '</span>' : '') + btn + '<span class="hj-k">Computer forecast, not radar. <a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a></span>';
+  }
+  function lukisHujan() {
+    const v = $('#view'); if (S.view !== 'kalendar' || !v || !$('.calwrap', v) || !H.cw) return;
+    let k = $('#hj', v); if (!k) { $('.calwrap', v).insertAdjacentHTML('beforebegin', '<section id="hj"></section>'); k = $('#hj', v); }
+    k.innerHTML = kadHujan();
+  }
+  async function muatHujan() {
+    try { H.cw = await call('cuacaEvent'); } catch (e) { return; }   // older server: no rain card
+    const p = $('#cw-day'); if (p && S.view === 'kalendar') p.innerHTML = panel(PILIH);
+    lukisHujan(); if (H.gps && await cariPos(false)) lukisHujan();
+  }
+  ACT['hj-mod'] = el => { H.mod = el.dataset.m; lukisHujan(); };
+  ACT['hj-gps'] = async () => { H.mod = 'me'; await run('Finding your location…', () => cariPos(true)); H.mod = ''; if (!H.pos) H.mod = 'me'; lukisHujan(); };
+  function barisAmaran(e) {
+    const i = H.cw && H.cw[e.id]; if (!i || (e.tarikhAkhir || e.tarikh) < ymd()) return '';
+    const on = i.out, ada = i.lat !== undefined;
+    const st = on ? 'Rain alerts on, ' + jam12(i.mula) + ' to ' + jam12(i.tamat) : ada ? 'Indoor. No rain alerts.' : '';
+    return '<div class="hj-ev">' + (st ? '<span class="small">' + esc(st) + '</span>' : '') + (i.boleh ? '<button type="button" class="btn out sm" data-act="hj-set" data-id="' + esc(e.id) + '">' + (ada ? 'Change' : 'Set rain alerts') + '</button>' : '') + '</div>';
+  }
+
+  /* ---------- venue and alert settings ---------- */
+  let PIN = null;
+  const pinHtml = () => PIN ? '<div class="hj-pin"><b>Venue pinned</b><br>' + esc(PIN.nama || PIN.lat.toFixed(4) + ', ' + PIN.lng.toFixed(4)) + '<br><a href="https://www.google.com/maps?q=' + PIN.lat + ',' + PIN.lng + '" target="_blank" rel="noopener">Check on the map</a></div>' : '<span class="small muted">No venue chosen yet.</span>';
+  function mulaDari(m) {
+    const x = String(m || '').match(/(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|pagi|petang|malam)/i); if (!x) return '';
+    let h = Number(x[1]) % 12; if (!/am|pagi/i.test(x[3])) h += 12; return String(h).padStart(2, '0') + ':' + (x[2] || '00');
+  }
+  ACT['hj-set'] = el => {
+    const e = kalEvent(el.dataset.id), i = (H.cw && H.cw[el.dataset.id]) || {}; if (!e) return;
+    PIN = i.lat !== undefined ? { lat: i.lat, lng: i.lng, nama: i.nama } : null;
+    const mula = i.mula || mulaDari(e.masa) || '08:00', tamat = i.tamat || String(Math.min(23, Number(mula.slice(0, 2)) + 3)).padStart(2, '0') + mula.slice(2);
+    modal('Rain alerts', '<form class="form" data-form="hujan"><input type="hidden" name="id" value="' + esc(e.id) + '"><b>' + esc(e.aktiviti) + '</b>' +
+      '<div class="f"><label for="hj-o">Where is it held?</label><select id="hj-o" name="out"><option value="1"' + (i.out !== false ? ' selected' : '') + '>Outdoor: send rain alerts</option><option value="0"' + (i.out === false ? ' selected' : '') + '>Indoor: no alerts</option></select></div>' +
+      '<div class="f"><label for="hj-q">Venue</label><div class="row" style="flex-wrap:nowrap"><input id="hj-q" maxlength="150" value="' + esc(e.tempat || '') + '" placeholder="e.g. Teluk Batik, Lumut" style="flex:1;min-width:0"><button type="button" class="btn out" data-act="hj-cari">Search</button></div></div>' +
+      '<div id="hj-r"></div><div id="hj-p">' + pinHtml() + '</div><button type="button" class="btn ghost sm" style="align-self:flex-start" data-act="hj-sini">I am at the venue now: use this spot</button>' +
+      '<div class="row" style="align-items:stretch"><div class="f"><label for="hj-m">Starts</label><input id="hj-m" name="mula" type="time" required value="' + mula + '"></div><div class="f"><label for="hj-t">Ends</label><input id="hj-t" name="tamat" type="time" required value="' + tamat + '"></div></div>' +
+      '<div class="f"><label for="hj-j">Counts as arrived within</label><select id="hj-j" name="r">' + [100, 300, 500, 1000].map(n => '<option value="' + n + '"' + (n === (i.r || 300) ? ' selected' : '') + '>' + (n < 1000 ? n + ' m' : '1 km') + '</option>').join('') + '</select></div>' +
+      '<p class="small muted" style="margin:0">Alerts go to the event owner and committee, from 2 hours before until it ends. At most 2 rain alerts a day. Thunderstorm warnings are always sent.</p>' +
+      '<div class="row" style="justify-content:flex-end"><button type="button" class="btn out" data-act="modal-close">Cancel</button><button class="btn" type="submit">Save</button></div></form>');
+  };
+  let HASIL = [];
+  ACT['hj-cari'] = async () => {
+    HASIL = await run('Searching…', () => call('cuacaCari', { q: $('#hj-q').value }));
+    $('#hj-r').innerHTML = HASIL.length ? HASIL.map((g, n) => '<button type="button" class="hj-g" data-act="hj-pilih" data-n="' + n + '">' + esc(g.nama) + '</button>').join('') : '<span class="small">Not found. Try the town name too, or use your spot at the venue.</span>';
+  };
+  ACT['hj-pilih'] = el => { const g = HASIL[Number(el.dataset.n)]; PIN = { lat: g.lat, lng: g.lng, nama: g.nama }; $('#hj-r').innerHTML = ''; $('#hj-p').innerHTML = pinHtml(); };
+  ACT['hj-sini'] = async () => { await run('Finding your location…', () => cariPos(true)); if (!H.pos) return toast(H.ralat || 'Could not find your location.', true); PIN = { lat: H.pos.lat, lng: H.pos.lng, nama: '' }; $('#hj-p').innerHTML = pinHtml(); };
+  FORMS.hujan = async f => {
+    if (!PIN) return toast('Please search for the venue and choose it.', true);
+    await run('Saving…', () => call('cuacaSimpan', { id: f.id.value, out: f.out.value === '1', mula: f.mula.value, tamat: f.tamat.value, r: Number(f.r.value), lat: PIN.lat, lng: PIN.lng, nama: PIN.nama }));
+    closeModal(); toast('Rain alerts saved.'); H.mod = ''; await muatHujan();
   };
 
   /* ---------- Add event: notes about the chosen date ---------- */
