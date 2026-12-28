@@ -106,7 +106,17 @@
       (!ev.length ? '<span class="small muted">No events.</span>' : '') +
       (!audit() ? '<button type="button" class="btn out sm" style="align-self:flex-start" data-act="ev-add" data-t="' + k + '">+ Add event on this day</button>' : '');
   }
+  function susun(v) {
+    if (v.classList) v.classList.add('cw-v');
+    const h = $('h1', v), atas = h && h.closest('.row'), nav = $('.calnav', v), wrap = $('.calwrap', v), box = $('.calbox', v);
+    if (!atas || !nav || !wrap || $('.cw-lgd', v)) return;
+    atas.classList.add('cw-top'); const p = $('p', atas); if (p) p.remove();
+    wrap.before(nav);
+    const lg = $$('.calside .card', v).find(x => $('.lg', x)); if (lg) lg.remove();
+    box.insertAdjacentHTML('beforeend', '<div class="cw-lgd"><span><i style="width:14px;height:14px;border-radius:4px;background:#FDE7E3;border:1px solid #F0B5AC"></i>PH: public holiday</span><span><i style="background:#C26A2E"></i>Event</span><span><i style="background:#B3432F"></i>Receipts due</span><span>' + ikon(true) + 'Thunderstorms</span><span>' + ikon(false) + 'Rain</span></div>');
+  }
   function hias(v) {
+    susun(v);
     const [Y, M] = BULAN.split('-').map(Number), lead = (new Date(Y, M - 1, 1).getDay() + 6) % 7, today = ymd();
     $$('.calgrid .cday', v).forEach((c, i) => {
       const k = ymd(new Date(Y, M - 1, 1 - lead + i)), f = ramalan(k), r = f && BHG.some(b => ribut(f[b[0]])), h = f && BHG.some(b => hujan(f[b[0]]));
@@ -123,15 +133,16 @@
     $$('.cw-note', v).forEach(x => x.remove());
     $$('.calside .upc', v).forEach(b => {
       if (b.closest('#cw-day')) return;
-      const e = kalEvent(b.dataset.id); if (!e || /badminton|bowling/i.test(e.unit || '')) return;
-      const n = notaRibut(e.tarikh < today ? today : e.tarikh, e.masa); if (n) b.insertAdjacentHTML('afterend', '<div class="cw-note">If outdoors: ' + esc(n) + '</div>');
+      const e = kalEvent(b.dataset.id); if (!e) return;
+      const inf = H.cw && H.cw[e.id], tahu = inf && inf.lat !== undefined, m = $('.xs', b);
+      if (m) m.textContent = [new Date(e.tarikh + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }), e.masa || (tahu ? jam12(inf.mula) : '')].filter(Boolean).join(', ') + (tahu ? '. ' + (inf.out ? 'Outdoor' : 'Indoor') : e.tempat ? '. ' + e.tempat : '');
+      if (tahu ? !inf.out : /badminton|bowling/i.test(e.unit || '')) return;
+      const n = notaRibut(e.tarikh < today ? today : e.tarikh, e.masa); if (n) b.insertAdjacentHTML('afterend', '<div class="cw-note">' + (tahu ? '' : 'If outdoors: ') + esc(n) + '</div>');
     });
-    const lg = $$('.calside .lg', v).pop();
-    if (lg && !$('.cw-lg', v)) lg.insertAdjacentHTML('afterend', '<span class="lg cw-lg"><i style="background:#FDE7E3;border:1px solid #F0B5AC"></i>PH: public holiday</span><span class="lg">' + ikon(true) + 'Storms forecast</span><span class="lg">' + ikon(false) + 'Rain forecast</span>');
     $$('.cw-warn,.cw-tj', v).forEach(x => x.remove());
     if (TINJAUAN[BULAN]) $('.calwrap', v).insertAdjacentHTML('beforebegin', '<div class="cw-tj small"><b>' + namaBulan(BULAN) + ':</b> ' + esc(TINJAUAN[BULAN]) + ' (MET Malaysia outlook)</div>');
     const jam = t => new Date(ms(t)).toLocaleString('en-GB', { timeZone: 'Asia/Kuala_Lumpur', weekday: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
-    $('.calwrap', v).insertAdjacentHTML('beforebegin', amaranKini().map(x => '<details class="cw-warn" role="status"><summary><b>' + esc(x.t) + '</b><span>Until ' + esc(jam(x.b)) + '. MET Malaysia.' + (/thunder/i.test(x.t) ? ' Outdoor event? Move everyone into a building or a car.' : '') + '</span></summary><p>' + esc(x.x) + '</p></details>').join(''));
+    ($('#hj', v) || $('.calnav', v)).insertAdjacentHTML('beforebegin', amaranKini().map(x => '<details class="cw-warn" role="status"><summary><b>' + esc(x.t) + '</b><span>Until ' + esc(jam(x.b)) + '. MET Malaysia.' + (/thunder/i.test(x.t) ? ' Outdoor event? Move everyone into a building or a car.' : '') + '</span></summary><p>' + esc(x.x) + '</p></details>').join(''));
   }
   const asal = VIEWS.kalendar;
   VIEWS.kalendar = async (v, p) => {
@@ -212,12 +223,12 @@
   }
   function lukisHujan() {
     const v = $('#view'); if (S.view !== 'kalendar' || !v || !$('.calwrap', v) || !H.cw) return;
-    let k = $('#hj', v); if (!k) { $('.calwrap', v).insertAdjacentHTML('beforebegin', '<section id="hj"></section>'); k = $('#hj', v); }
+    let k = $('#hj', v); if (!k) { $('.calnav', v).insertAdjacentHTML('beforebegin', '<section id="hj"></section>'); k = $('#hj', v); }
     k.innerHTML = kadHujan();
   }
   async function muatHujan() {
     try { H.cw = await call('cuacaEvent'); } catch (e) { return; }   // older server: no rain card
-    const p = $('#cw-day'); if (p && S.view === 'kalendar') p.innerHTML = panel(PILIH);
+    const v = $('#view'); if (S.view === 'kalendar' && v && $('.calgrid', v)) hias(v);
     lukisHujan(); if (H.gps && await cariPos(false)) lukisHujan();
   }
   ACT['hj-mod'] = el => { H.mod = el.dataset.m; lukisHujan(); };
@@ -236,19 +247,20 @@
     const x = String(m || '').match(/(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|pagi|petang|malam)/i); if (!x) return '';
     let h = Number(x[1]) % 12; if (!/am|pagi/i.test(x[3])) h += 12; return String(h).padStart(2, '0') + ':' + (x[2] || '00');
   }
-  ACT['hj-set'] = el => {
-    const e = kalEvent(el.dataset.id), i = (H.cw && H.cw[el.dataset.id]) || {}; if (!e) return;
+  ACT['hj-set'] = el => { const e = kalEvent(el.dataset.id); if (e) tetapHujan(e); };
+  function tetapHujan(e, baru) {
+    const i = (H.cw && H.cw[e.id]) || {};
     PIN = i.lat !== undefined ? { lat: i.lat, lng: i.lng, nama: i.nama } : null;
     const mula = i.mula || mulaDari(e.masa) || '08:00', tamat = i.tamat || String(Math.min(23, Number(mula.slice(0, 2)) + 3)).padStart(2, '0') + mula.slice(2);
-    modal('Rain alerts', '<form class="form" data-form="hujan"><input type="hidden" name="id" value="' + esc(e.id) + '"><b>' + esc(e.aktiviti) + '</b>' +
+    modal(baru ? 'Set rain alerts' : 'Rain alerts', '<form class="form" data-form="hujan"><input type="hidden" name="id" value="' + esc(e.id) + '"><b>' + esc(e.aktiviti) + '</b>' +
       '<div class="f"><label for="hj-o">Where is it held?</label><select id="hj-o" name="out"><option value="1"' + (i.out !== false ? ' selected' : '') + '>Outdoor: send rain alerts</option><option value="0"' + (i.out === false ? ' selected' : '') + '>Indoor: no alerts</option></select></div>' +
       '<div class="f"><label for="hj-q">Venue</label><div class="row" style="flex-wrap:nowrap"><input id="hj-q" maxlength="150" value="' + esc(e.tempat || '') + '" placeholder="e.g. Teluk Batik, Lumut" style="flex:1;min-width:0"><button type="button" class="btn out" data-act="hj-cari">Search</button></div></div>' +
       '<div id="hj-r"></div><div id="hj-p">' + pinHtml() + '</div><button type="button" class="btn ghost sm" style="align-self:flex-start" data-act="hj-sini">I am at the venue now: use this spot</button>' +
       '<div class="row" style="align-items:stretch"><div class="f"><label for="hj-m">Starts</label><input id="hj-m" name="mula" type="time" required value="' + mula + '"></div><div class="f"><label for="hj-t">Ends</label><input id="hj-t" name="tamat" type="time" required value="' + tamat + '"></div></div>' +
       '<div class="f"><label for="hj-j">Counts as arrived within</label><select id="hj-j" name="r">' + [100, 300, 500, 1000].map(n => '<option value="' + n + '"' + (n === (i.r || 300) ? ' selected' : '') + '>' + (n < 1000 ? n + ' m' : '1 km') + '</option>').join('') + '</select></div>' +
       '<p class="small muted" style="margin:0">Alerts go to the event owner and committee, from 2 hours before until it ends. At most 2 rain alerts a day. Thunderstorm warnings are always sent.</p>' +
-      '<div class="row" style="justify-content:flex-end"><button type="button" class="btn out" data-act="modal-close">Cancel</button><button class="btn" type="submit">Save</button></div></form>');
-  };
+      '<div class="row" style="justify-content:flex-end"><button type="button" class="btn out" data-act="modal-close">' + (baru ? 'Later' : 'Cancel') + '</button><button class="btn" type="submit">Save</button></div></form>');
+  }
   let HASIL = [];
   ACT['hj-cari'] = async () => {
     HASIL = await run('Searching…', () => call('cuacaCari', { q: $('#hj-q').value }));
@@ -263,20 +275,40 @@
   };
 
   /* ---------- Add event: notes about the chosen date ---------- */
-  function nota(k, masa) {
-    const o = [], r = notaRibut(k, masa);
-    if (HOL[k]) o.push('<div class="cw-hol"><b>' + esc(fmtDate(k)) + ' is a public holiday: ' + esc(HOL[k]) + '</b><br>Members may be away.</div>');
-    if (r) o.push('<div class="cw-note"><b>If outdoors:</b> ' + esc(r) + '</div>');
+  const luarDari = e => { const i = H.cw && e && H.cw[e.id]; return !(i && i.lat !== undefined && !i.out); };
+  function nota(k, masa, luar) {
+    const o = [], r = notaRibut(k, masa), beri = (kelas, t, d) => o.push('<div class="' + kelas + '"><b>' + esc(t) + '</b><br>' + esc(d) + '</div>');
+    if (HOL[k]) beri('cw-hol', fmtDate(k) + ' is a public holiday: ' + HOL[k], 'Members may be away. Pick another day?');
+    if (luar && r) beri('cw-note', r.split('. ')[0].replace(/\.$/, ''), (r.split('. ')[1] || 'Pick another time') + (/\.$/.test(r) && r.split('. ')[1] ? ' Start then, or book a covered place.' : ', or book a covered place.'));
+    if (luar && !ramalan(k) && k >= ymd()) beri('cw-biasa', 'No forecast yet', 'It appears 7 days before the event.');
+    if (!o.length && k >= ymd()) beri('cw-ok', 'This date looks fine', luar ? 'It is not a public holiday, and no storms are forecast then.' : 'It is not a public holiday, and the event is indoors.');
     return o.join('');
   }
-  function notaBorang() { const n = $('#cw-n'); if (!n) return; const t = $('#ev-t'), m = $('#ev-m'); n.innerHTML = nota(t ? t.value : n.dataset.t, m ? m.value : ''); }
+  function notaBorang() {
+    const n = $('#cw-n'); if (!n) return;
+    const t = $('#ev-t'), m = $('#ev-m'), l = $('input[name=luar]:checked'), luar = !l || l.value === '1';
+    n.innerHTML = nota(t ? t.value : n.dataset.t, m ? m.value : '', luar);
+    const f = n.closest('form'), b = f && $('button[type=submit]', f); if (b && !f.id.value) b.textContent = $('.cw-hol,.cw-note', n) ? 'Add anyway' : 'Add to calendar';
+  }
   const borang = eventForm;
   window.eventForm = (t, e) => {
-    const k = (e && e.tarikh) || t, h = borang(t, e), kotak = '<div id="cw-n" class="cw-n" aria-live="polite" data-t="' + esc(k) + '">' + nota(k, e && e.masa) + '</div>';
-    const di = h.includes('<div class="f"><label for="ev-v">') ? '<div class="f"><label for="ev-v">' : '<button type="button" class="btn block" data-act="ev-budget"';
-    segarCuaca();
-    return h.replace(di, () => kotak + di);
+    const k = (e && e.tarikh) || t, luar = luarDari(e); let h = borang(t, e);
+    const kotak = '<div id="cw-n" class="cw-n" aria-live="polite" data-t="' + esc(k) + '">' + nota(k, e && e.masa, luar) + '</div>';
+    segarCuaca(); setTimeout(notaBorang, 0);
+    const masa = '<div class="row" style="align-items:stretch"><div class="f"><label for="ev-m">', kaki = '<div class="row" style="justify-content:flex-end">';
+    if (!h.includes(masa)) return h.replace('<button type="button" class="btn block" data-act="ev-budget"', x => kotak + x);
+    const pil = (v, t, on) => '<label><input type="radio" name="luar" value="' + v + '"' + (on ? ' checked' : '') + '><span>' + t + '</span></label>';
+    return h.replace(masa, x => '<fieldset class="cw-seg"><legend>Where</legend><div>' + pil('1', 'Outdoor', luar) + pil('0', 'Indoor', !luar) + '</div></fieldset>' + x)
+      .replace(kaki, () => kotak + '<div class="cw-kaki row">').replace(/<\/form>$/, () => '<span class="xs muted cw-nasihat">Warnings only advise. You can still add the event.</span></form>');
   };
-  document.addEventListener('input', e => { if (e.target && (e.target.id === 'ev-t' || e.target.id === 'ev-m')) notaBorang(); });
+  FORMS.event = async f => {
+    try {
+      const baru = !f.id.value, luar = f.luar.value === '1';
+      const e = await run('Saving…', () => call('saveEvent', { id: f.id.value, nama: f.nama.value, tarikh: f.tarikh.value, tarikhAkhir: f.tarikhAkhir.value, masa: f.masa.value, unit: f.unit.value, tempat: f.tempat.value, catatan: f.catatan.value }));
+      closeModal(); toast(baru ? 'Event added to the calendar.' : 'Event updated.'); PILIH = e.tarikh; BULAN = e.tarikh.slice(0, 7); await go('kalendar', { ym: BULAN });
+      if (luar && H.cw && (baru || !(H.cw[e.id] && H.cw[e.id].lat !== undefined)) && (e.tarikhAkhir || e.tarikh) >= ymd()) tetapHujan(e, true);
+    } catch (x) { }
+  };
+  document.addEventListener('input', e => { if (e.target && (e.target.id === 'ev-t' || e.target.id === 'ev-m' || e.target.name === 'luar')) notaBorang(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && S.view === 'kalendar') segarCuaca(); });
 })();
