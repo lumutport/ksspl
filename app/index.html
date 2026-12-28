@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://drive.google.com https://*.google.com https://*.googleusercontent.com https://lumutport.github.io; connect-src 'self' https://api.data.gov.my https://script.google.com https://*.googleusercontent.com https://cdn.jsdelivr.net https://tessdata.projectnaptha.com https://www.gstatic.com https://fcmregistrations.googleapis.com https://firebaseinstallations.googleapis.com https://*.googleapis.com; worker-src 'self' blob: https://cdn.jsdelivr.net; frame-src 'self' blob:; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://drive.google.com https://*.google.com https://*.googleusercontent.com https://lumutport.github.io; connect-src 'self' https://api.data.gov.my https://api.open-meteo.com https://script.google.com https://*.googleusercontent.com https://cdn.jsdelivr.net https://tessdata.projectnaptha.com https://www.gstatic.com https://fcmregistrations.googleapis.com https://firebaseinstallations.googleapis.com https://*.googleapis.com; worker-src 'self' blob: https://cdn.jsdelivr.net; frame-src 'self' blob:; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>KSSPL</title>
 <meta name="theme-color" content="#F1F6F5">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -375,7 +375,8 @@ html{-webkit-tap-highlight-color:transparent}
 body{overscroll-behavior-y:none}
 .topbar{padding-top:calc(env(safe-area-inset-top) + 10px)!important}
 .tabbar{padding-bottom:calc(env(safe-area-inset-bottom) + 6px)!important}
-input,select,textarea{font-size:16px}
+/* 16px or more: below that iPhone zooms in on focus and stays zoomed */
+input,select,textarea,.f input,.f select,.f textarea,.items .it input,.cat .bi input,.catadd select{font-size:16px}
 /* feel like an app, not a web page */
 html{-webkit-text-size-adjust:100%;overscroll-behavior:none}
 html,body{overflow-x:clip}
@@ -552,7 +553,24 @@ h1{font-weight:800}
 .cw-parts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.cw-parts div{border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:2px}.cw-parts span{font-size:12px;font-weight:600}.cw-parts b{font-size:14px;line-height:1.25}
 .cw-parts .dry{background:#E3F1EA;color:#1A5A42}.cw-parts .wet{background:#FFF1D6;color:#6E4700}
 .cw-warn{background:#FDE7E3;color:#5E1D12;border-radius:14px;padding:12px 14px;font-size:14px;line-height:1.4}.cw-warn summary{cursor:pointer}.cw-warn summary span{display:block}.cw-warn p{margin:8px 0 0;font-size:13px}
+.cw-tj{background:#fff;border-radius:12px;padding:10px 14px}
+#hj{background:#004E50;color:#fff;border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:10px}#hj h2{color:#fff;margin:0;font-size:26px;line-height:1.1;border:0;padding:0}
+.cw-v .cw-top{flex-wrap:nowrap;align-items:flex-end;gap:12px}.cw-v .cw-top h1{font-size:34px;line-height:1.05;margin:0}.cw-v .cw-top .btn{white-space:nowrap;min-height:44px;height:44px;padding:0 18px;font-size:14px}
+.cw-v .calnav{justify-content:space-between}.cw-v .calnav button{border-radius:50%;font-size:20px}
+.cw-lgd{display:flex;flex-wrap:wrap;gap:6px 14px;padding:12px 6px 4px;font-size:12px;color:#4B5E5D}.cw-lgd span{display:flex;align-items:center;gap:6px}.cw-lgd i{width:16px;height:5px;border-radius:3px;box-sizing:border-box}.cw-lgd .cw-i{width:17px;height:16px}
+.cw-v .calside .upc .d{display:none}.cw-v .calside .upc .ic,.cw-v .calside .upc .ic.club{background:var(--u,#004E50)!important;color:#fff}
+.cw-biasa{background:#F6F8F7;color:#4B5E5D;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.4}.cw-ok{background:#E3F1EA;color:#1A5A42;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.4}.cw-n .cw-note{font-size:14px;border-radius:12px;padding:10px 12px}
+.cw-seg{border:0;margin:0;padding:0;min-width:0}.cw-seg legend{font-size:13px;font-weight:600;padding:0;margin-bottom:6px}.cw-seg div{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:#E2ECEA;border-radius:14px}
+.cw-seg label{position:relative}.cw-seg input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0}.cw-seg span{display:flex;min-height:44px;align-items:center;justify-content:center;border-radius:11px;font-weight:600;font-size:14px;color:#4B5E5D}.cw-seg input:checked+span{background:#fff;color:#0B2B2C}.cw-seg input:focus-visible+span{outline:3px solid #F58276}
+.cw-kaki{justify-content:flex-end}.cw-nasihat{text-align:center}
+.hj-seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:#003739;border-radius:14px}.hj-seg button{min-height:44px;border:0;border-radius:11px;font-family:inherit;font-weight:600;font-size:14px;background:none;color:#fff;cursor:pointer}.hj-seg button[aria-pressed=true]{background:#fff;color:#0B2B2C}
+.hj-s{font-size:13px;color:#DCEEED;line-height:1.4}.hj-k{font-size:12px;color:#DCEEED}.hj-k a{color:#fff}.hj-b{align-self:flex-start;min-height:44px;padding:0 18px;border:0;border-radius:999px;background:#F58276;color:#0B2B2C;font-family:inherit;font-weight:700;font-size:14px;cursor:pointer}
+.hj-bars{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}.hj-bars div{display:flex;flex-direction:column;justify-content:flex-end;gap:4px;height:62px}.hj-bars i{border-radius:4px;background:#5E9294}.hj-bars i.w{background:#8FC7F2}.hj-bars span{font-size:12px;line-height:16px;height:16px;color:#DCEEED;white-space:nowrap}
+.hj-ev{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.hj-pin{background:#E3F1EA;color:#1A5A42;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.4}.hj-pin a{color:inherit;font-weight:600}
+.hj-g{display:block;width:100%;text-align:left;min-height:44px;padding:10px 12px;margin:0 0 6px;border:1px solid #C3D4D0;border-radius:12px;background:#fff;color:#0B2B2C;font-family:inherit;font-size:14px;line-height:1.35;cursor:pointer}
 @media (max-width:900px){
+ .cw-v .calwrap{gap:16px}.cw-v .calbox{border-radius:20px;padding:10px 8px}.cw-v .calhd,.cw-v .calgrid{gap:4px}.cw-v .calside{gap:16px;flex-basis:100%}.cw-v .calside .card{border-radius:20px;padding:16px}.cw-v .calside h2{font-size:24px;line-height:1.1}
+ .cw-kaki{flex-direction:column-reverse;align-items:stretch}.cw-kaki .btn{width:100%;margin:0!important}.cw-kaki .btn[type=submit]{min-height:54px;font-size:16px}
  .cday{height:62px;min-height:62px;padding:5px 4px;align-items:center;gap:3px;overflow:hidden}.cday.sel{overflow:visible}
  .cday>.n{font-size:14px;line-height:1.1;justify-content:center}.cday .cadd{display:none}
  .cday>.cev{width:100%;height:5px;min-height:0;flex:none;padding:0;border-radius:3px;font-size:0!important;line-height:0;pointer-events:none;margin-top:auto}.cday>.cev~.cev{display:none}
@@ -569,6 +587,6 @@ body.dark .cday.hol:not(.today){background:#3B2230;border-color:#6A3444}body.dar
 <div id="toast-root"></div>
 
 <script src="app.js?v=b44f945be7" defer></script>
-<script src="cuaca.js?v=35c689cdf9" defer></script>
+<script src="cuaca.js?v=5cb7054c71" defer></script>
 </body>
 </html>
