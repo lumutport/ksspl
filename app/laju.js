@@ -41,7 +41,17 @@
     s.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js'; ya(window.pdfjsLib); };
     s.onerror = () => { PDFL = null; x(new Error('PDF reader could not load.')); }; document.head.appendChild(s);
   }));
-  async function teksGambar(b) { const T = await loadTess(); return (await T.recognize(b, 'eng')).data.text || ''; }
+  /* photo: the club server reads it with Google Vision; if that is not available, the phone reads it itself */
+  async function teksServer(b) {
+    const c = new AbortController(), j = setTimeout(() => c.abort(), 12000);
+    try {
+      const data = (await readAsDataURL(b)).split(',')[1];
+      const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ app: 1, a: 'bacaGambar', t: S.token, p: { data } }), credentials: 'omit', signal: c.signal }), o = await r.json();
+      return o && o.ok && o.data && String(o.data.teks || '').replace(/\s/g, '').length > 10 ? o.data.teks : '';
+    } catch (e) { return ''; } finally { clearTimeout(j); }
+  }
+  async function teksGambar(b) { const s = await teksServer(b); return s || teksPhone(b); }
+  async function teksPhone(b) { const T = await loadTess(); return (await T.recognize(b, 'eng')).data.text || ''; }
   async function teksPdf(file) {
     const L = await muatPdf(), tugas = L.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }), d = await tugas.promise;
     try {
@@ -68,7 +78,7 @@
     const tkh = (y, m, d) => { y = Number(y); if (y < 100) y += 2000; m = Number(m); d = Number(d); return m >= 1 && m <= 12 && d >= 1 && d <= 31 && y >= th - 2 && y <= th + 1 ? y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0') : null; };
     const tkhBaris = l => { let m;
       if ((m = l.match(/\b(20\d{2})[\/\-.](\d{1,2})[\/\-.](\d{1,2})\b/))) return tkh(m[1], m[2], m[3]);
-      if ((m = l.match(/\b(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4}|\d{2})\b/))) return tkh(m[3], m[2], m[1]);
+      if ((m = l.match(/\b(\d{1,2})[\/\-.](\d{1,2})[\/\-.](20\d{2}|\d{2}(?!\d))/))) return tkh(m[3], m[2], m[1]);
       if ((m = l.match(/\b(\d{1,2})(?:st|nd|rd|th)?[\s\-]*([A-Za-z]{3})[a-z]*[\s,\-]+(\d{4}|\d{2})\b/)) && BLN[m[2].toLowerCase()]) return tkh(m[3], BLN[m[2].toLowerCase()], m[1]);
       if ((m = l.match(/\b([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})\b/)) && BLN[m[1].toLowerCase()]) return tkh(m[3], BLN[m[1].toLowerCase()], m[2]);
       return null; };
@@ -77,11 +87,13 @@
     /* shop: ignore the buyer (Lumut Port) and the lines of the buyer's address */
     let pembeli = 0;
     const kedai = baris.slice(0, 16).filter(l => { if (/customer|bill(ed)?\s*to|ship(ping)?\s*(to|info)|deliver/i.test(l)) { pembeli = 4; return false; } return pembeli-- <= 0 && !/lumut\s*(maritime|port)|yuzrizal/i.test(l); })
-      .map(l => l.replace(/\b(order|official|sales|cash|tax|e)?[\s\-]*(receipt|invoice|resit|bill)\b.*$/i, '').replace(/^(sold by|seller|merchant|penjual|from)\s*:\s*/i, '').replace(/[\s(#]*\d{6,}.*$/, '').trim())
-      .filter(l => /[A-Za-z]{3,}/.test(l) && !/kuantiti|quantity|jumlah|total|tarikh|\bdate\b|page|order|payment/i.test(l));
-    const s = kedai.find(l => /\bsdn\.?\s*bhd|\bbhd\b|enterprise|trading|\bcaf[eé]\b|kafe|restoran|restaurant|kedai|pharmacy|farmasi|\bmart\b|\bstore\b|creative|bakery|\bhotel\b|resources/i.test(l)) || (/shopee/i.test(txt) ? 'Shopee' : /lazada/i.test(txt) ? 'Lazada' : kedai[0]);
+      .map(l => l.replace(/\b(order|official|sales|cash|tax|e)?[\s\-]*(receipt|invoice|resit|bill)\b.*$/i, '').replace(/^(sold by|seller|merchant|penjual|from)\s*:\s*/i, '').replace(/[\s(#]*\d{6,}.*$/, '').replace(/^mall\s+(?=.*store)/i, '').replace(/[^\w).]+$/, '').trim())
+      .filter(l => /[A-Za-z]{3,}/.test(l) && !/\d\.\d{2}\b|kuantiti|quantity|jumlah|total|tarikh|\bdate\b|page|order|payment/i.test(l));
+    const awal = kedai.find(l => baris.slice(0, 2).some(b => b.includes(l)));
+    let s = kedai.find(l => /\bsdn\.?\s*bhd|\bbhd\b|enterprise|trading|\bcaf[eé]\b|kafe|restoran|restaurant|kedai|pharmacy|farmasi|\bmart\b|\bstore\b|creative|bakery|\bhotel\b|resources/i.test(l)) || (/shopee/i.test(txt) ? 'Shopee' : /lazada/i.test(txt) ? 'Lazada' : awal);
+    if (s && /^(kafe|cafe|restoran|restaurant|kedai)\W*(\(?m\)?)?$/i.test(s) && kedai[kedai.indexOf(s) + 1]) s += ' ' + kedai[kedai.indexOf(s) + 1]; /* the name goes on to the next line */
     if (s) o.kedai = s.slice(0, 100);
-    const inv = txt.match(/(?:receipt|invoice|inv|bill|resit|order)\s*(?:no\.?|number|id|#)\s*[:#]?\s*([A-Z0-9][A-Z0-9\-\/]{2,30})/i); if (inv && /\d/.test(inv[1])) o.inv = inv[1].slice(0, 40);
+    const inv = txt.match(/(?:receipt|invoice|inv|bill|resit|order)[ \t]*(?:no\.?|number|id|#)[ \t]*[:#]?[ \t]*([A-Z0-9][A-Z0-9\-\/]{2,30})/i); if (inv && /\d/.test(inv[1])) o.inv = inv[1].slice(0, 40);
     return o;
   }
   window.bacaResit = async file => {
