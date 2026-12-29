@@ -31,6 +31,23 @@ async function g(url, opt = {}, cuba = 4) {
 const S = v => ({ stringValue: v }), N = v => ({ integerValue: String(v) });
 const idDok = k => encodeURIComponent(k).replace(/\./g, '%2E') || '%20';
 
+/* ---------- bridge to Apps Script: email, PDF, venue search. Signed with a key both sides hold ---------- */
+const JBT = E.JAMBATAN || '';
+const tandatangan = t => crypto.createHmac('sha256', M.prop.get('JBT_KUNCI') || '').update(t).digest('hex');
+const samaTeks = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+async function jambatan(jenis, data, had = 55000) {
+  if (!JBT || !M.prop.get('JBT_KUNCI')) throw new Error('This is not available on this server yet.');
+  const d = JSON.stringify(data), t = Date.now(), n = crypto.randomUUID();
+  const r = await fetch(JBT, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ jbt: 1, t, n, k: jenis, d, h: tandatangan([t, n, jenis, d].join('|')) }), signal: AbortSignal.timeout(had) });
+  const x = await r.text(); let j; try { j = JSON.parse(x); } catch (e) { throw new Error('Bridge ' + r.status); }
+  if (!j.ok) throw new Error(j.error || 'Bridge error'); return j.data;
+}
+const dilihat = new Map();                      // used request numbers, against replay
+function semakTandatangan(b) {
+  if (!M.prop.get('JBT_KUNCI') || !(Math.abs(Date.now() - Number(b.t)) < 300000) || dilihat.has(b.n) || !samaTeks(b.h, tandatangan([b.t, b.n, b.k, b.d].join('|')))) throw new Error('Not allowed');
+  dilihat.set(b.n, Date.now()); for (const [k, v] of dilihat) { if (Date.now() - v < 600000) break; dilihat.delete(k); }
+}
+
 /* ---------- memory copy of the data ---------- */
 let M = null;                                   // { versi, masa, tab, prop, cache, fail }
 const kodSel = v => v instanceof Date ? { d: v.getTime() } : v, bukaSel = v => v && typeof v === 'object' && 'd' in v ? new Date(v.d) : v;
@@ -52,13 +69,13 @@ async function muat() {
   for (let i = 0; i < 40; i++) {
     if (i) await new Promise(z => setTimeout(z, 10 + Math.random() * 40 * Math.min(i, 8)));
     const v = await versiKini(); if (!v) throw new Error('BELUM_IMPOR');
-    const [br, pr, ca, fa] = await Promise.all(['baris', 'prop', 'cache', 'fail'].map(senarai)), akhir = await versiKini();
+    const [br, pr, ca, fa, em] = await Promise.all(['baris', 'prop', 'cache', 'fail', 'emel'].map(senarai)), akhir = await versiKini();
     if (akhir.masa !== v.masa) continue;       // changed while loading: read again
-    const m = { ...v, tab: {}, prop: new Map(), cache: new Map(), fail: new Map() };
+    const m = { ...v, tab: {}, prop: new Map(), cache: new Map(), fail: new Map(), emel: new Map() };
     Object.keys(v.kepala).forEach(n => { m.tab[n] = { nama: n, kepala: v.kepala[n], baris: [] }; });
     br.forEach(d => m.tab[d.f.t.stringValue].baris.push({ k: d.k, n: Number(d.f.n.integerValue), c: JSON.parse(d.f.j.stringValue).map(bukaSel) }));
     Object.values(m.tab).forEach(t => t.baris.sort((a, b) => a.n - b.n));
-    pr.forEach(d => m.prop.set(d.k, d.f.v.stringValue)); ca.forEach(d => m.cache.set(d.k, { v: d.f.v.stringValue, exp: Number(d.f.exp.integerValue) })); fa.forEach(d => m.fail.set(d.k, JSON.parse(d.f.j.stringValue)));
+    pr.forEach(d => m.prop.set(d.k, d.f.v.stringValue)); ca.forEach(d => m.cache.set(d.k, { v: d.f.v.stringValue, exp: Number(d.f.exp.integerValue) })); fa.forEach(d => m.fail.set(d.k, JSON.parse(d.f.j.stringValue))); em.forEach(d => m.emel.set(d.k, JSON.parse(d.f.j.stringValue)));
     M = m; return;
   }
   throw new Error('Data busy');
@@ -66,17 +83,17 @@ async function muat() {
 
 /* ---------- one request = one transaction ---------- */
 let X = null;                                   // current transaction
-const baru = () => ({ undo: [], kotor: new Set(), kepala: false, muatNaik: [], perlu: [], ambil: new Map(), emel: [] });
+const baru = () => ({ undo: [], kotor: new Set(), kepala: false, muatNaik: [], perlu: [], ambil: new Map() });
 const tanda = (jenis, k) => X.kotor.add(jenis + '\u0000' + k);
-function batal() { while (X.undo.length) X.undo.pop()(); X.kotor.clear(); X.kepala = false; X.muatNaik = []; X.perlu = []; X.emel = []; }
+function batal() { while (X.undo.length) X.undo.pop()(); X.kotor.clear(); X.kepala = false; X.muatNaik = []; X.perlu = []; }
 /* A request that ends in an error leaves nothing half-saved. Only the cache (wrong-PIN counter, sessions) is kept. */
 function apiSelamat(asal, segar) {
   return (a, t, p) => {
-    const u = X.undo.length, f = X.muatNaik.length, e = X.emel.length, h = asal(a, t, p);
+    const u = X.undo.length, f = X.muatNaik.length, h = asal(a, t, p);
     if (!h.startsWith('{"ok":false')) return h;
     const c = new Map(M.cache); while (X.undo.length > u) X.undo.pop()();
     c.forEach((v, k) => { if (M.cache.get(k) !== v) ubahPeta('cache', k, v); }); [...M.cache.keys()].forEach(k => { if (!c.has(k)) ubahPeta('cache', k); });
-    X.muatNaik.length = f; X.emel.length = e; segar(); return h;
+    X.muatNaik.length = f; segar(); return h;
   };
 }
 function perlu(kunci, buat) {                   // async result needed by synchronous code: fetch it, then run the request again
@@ -93,7 +110,7 @@ async function simpan() {
     if (j === 'baris') { const b = baris.get(k); tulis('baris', k, b && { t: S(b[0]), n: N(b[1].n), j: S(JSON.stringify(b[1].c.map(kodSel))) }); }
     else if (j === 'prop') tulis('prop', k, M.prop.has(k) && { v: S(M.prop.get(k)) });
     else if (j === 'cache') { const c = M.cache.get(k); tulis('cache', k, c && { v: S(c.v), exp: N(c.exp) }); }
-    else if (j === 'fail') tulis('fail', k, M.fail.has(k) && { j: S(JSON.stringify(M.fail.get(k))) });
+    else if (j === 'fail' || j === 'emel') tulis(j, k, M[j].has(k) && { j: S(JSON.stringify(M[j].get(k))) });
   });
   const kepala = {}; Object.values(M.tab).forEach(t => { kepala[t.nama] = t.kepala; });
   w.push({ update: { name: DOK + '/meta/versi', fields: { v: N(M.versi + 1), kepala: S(JSON.stringify(kepala)) } }, currentDocument: { updateTime: M.masa } });
@@ -144,7 +161,7 @@ const Cache = {
 const BAIT = new Map(); let jumBait = 0;
 function simpanBait(id, b) { if (BAIT.has(id)) return; BAIT.set(id, b); jumBait += b.length; for (const [k, v] of BAIT) { if (jumBait <= 80e6) break; BAIT.delete(k); jumBait -= v.length; } }
 class Blob_ { constructor(b, mime, nama) { this.b = Buffer.isBuffer(b) ? b : typeof b === 'string' ? Buffer.from(b) : Buffer.from(Uint8Array.from(b, x => x & 255)); this.mime = mime || 'application/octet-stream'; this.nama = nama || ''; }
-  getBytes() { return this.b; } getContentType() { return this.mime; } getName() { return this.nama; } setName(n) { this.nama = n; return this; } getDataAsString() { return this.b.toString('utf8'); } getAs() { throw new Error('PDF is not ready on this server yet.'); } }
+  getBytes() { return this.b; } getContentType() { return this.mime; } getName() { return this.nama; } setName(n) { this.nama = n; return this; } getDataAsString() { return this.b.toString('utf8'); } getAs() { return this; } }
 const senaraiIt = a => { let i = 0; return { hasNext: () => i < a.length, next: () => a[i++] }; };
 const akar = () => M.prop.get('ROOT_FOLDER');
 class Fail_ {
@@ -178,16 +195,18 @@ const balas = v => ({ getResponseCode: () => v.s, getContentText: () => v.t });
 const UrlFetchApp = { fetch(url, o = {}) { const v = perlu('url:' + url + JSON.stringify([o.method, o.payload]), async () => { const r = await fetch(url, { method: (o.method || 'get').toUpperCase(), headers: { ...(o.contentType ? { 'Content-Type': o.contentType } : {}), ...(o.headers || {}) }, body: o.payload === undefined ? undefined : typeof o.payload === 'string' ? o.payload : new URLSearchParams(o.payload), signal: AbortSignal.timeout(15000) }); return { s: r.status, t: await r.text() }; }); if (v.s >= 400 && !o.muteHttpExceptions) throw new Error('Request failed ' + v.s); return balas(v); },
   fetchAll: a => a.map(o => UrlFetchApp.fetch(o.url, o)) };
 const cetus = n => ({ getHandlerFunction: () => n, getUniqueId: () => n });
+const geo = d => perlu('geo:' + JSON.stringify(d), () => jambatan('geo', d));
 const persekitaran = { SpreadsheetApp, DriveApp, Utilities, UrlFetchApp,
   PropertiesService: { getScriptProperties: () => Prop }, CacheService: { getScriptCache: () => Cache }, LockService: { getScriptLock: () => ({ tryLock: () => true, waitLock() { }, releaseLock() { }, hasLock: () => true }) },
   Session: { getActiveUser: () => ({ getEmail: () => '' }), getEffectiveUser: () => ({ getEmail: () => 'server' }) }, Logger: { log: (...a) => console.log(...a), getLog: () => '' },
   ScriptApp: { getService: () => ({ getUrl: () => E.URL_PORTAL || '' }), getProjectTriggers: () => [cetus('harian'), cetus('semakHujan')], getOAuthToken: () => TOK.t },
-  MailApp: { getRemainingDailyQuota: () => 100, sendEmail(o) { X.emel.push(o); } },
-  HtmlService: { createHtmlOutput: () => ({ getAs() { throw new Error('PDF is not ready on this server yet.'); } }) },
+  MailApp: { getRemainingDailyQuota: () => 100, sendEmail(o) { const e = { to: o.to, subject: o.subject, htmlBody: o.htmlBody, name: o.name, replyTo: o.replyTo, masa: Date.now(), lampiran: (o.attachments || []).map(b => ({ nama: b.getName(), mime: b.getContentType(), b64: b.getBytes().toString('base64') })) }; if (JSON.stringify(e).length > 900000) throw new Error('Attachment too large'); ubahPeta('emel', crypto.randomUUID(), e); } },
+  HtmlService: { createHtmlOutput: h => ({ getAs: () => new Blob_(perlu('pdf:' + crypto.createHash('sha256').update(h).digest('hex'), async () => Buffer.from(await jambatan('pdf', { html: h }), 'base64')), 'application/pdf', 'document.pdf') }) },
+  Maps: { newGeocoder() { const o = { setRegion(v) { o.r = v; return o; }, setLanguage(v) { o.l = v; return o; }, geocode: q => geo({ q, r: o.r, l: o.l }), reverseGeocode: (lat, lng) => geo({ lat, lng, l: o.l }) }; return o; } },
   ContentService: { MimeType: { JSON: 'application/json', TEXT: 'text/plain' }, createTextOutput: t => ({ t, m: 'text/plain', setMimeType(m) { this.m = m; return this; } }) } };
 const kod = (E.KOD || '/app/kod').split(',').flatMap(d => fs.statSync(d).isDirectory() ? fs.readdirSync(d).sort().map(f => d + '/' + f) : [d]).map(f => fs.readFileSync(f, 'utf8')).join('\n;\n');
 persekitaran.__bungkus = apiSelamat;
-const JALAN = new Function(...Object.keys(persekitaran), kod + '\n;const __segar = () => { _jawatanEmel = null; SS_BUKA_ = null; BACA_ = {}; LOCK_DEPTH_ = 0; }; api = __bungkus(api, __segar); return { doPost, segar: __segar };')(...Object.values(persekitaran));
+const JALAN = new Function(...Object.keys(persekitaran), kod + '\n;const __segar = () => { _jawatanEmel = null; SS_BUKA_ = null; BACA_ = {}; LOCK_DEPTH_ = 0; }; api = __bungkus(api, __segar); return { doPost, harian, semakHujan, ssoMasuk_, segar: __segar };')(...Object.values(persekitaran));
 
 /* ---------- request queue ---------- */
 let ekor = Promise.resolve();
@@ -198,10 +217,9 @@ async function jalankan(fn) {
     const r = await giliran(async () => {
       if (!M) await muat(); else { const v = await versiKini(); if (!v || v.masa !== M.masa) await muat(); }
       X = baru(); X.ambil = ambil; JALAN.segar();
-      let h; try { h = fn(); } catch (e) { batal(); if (!X.perlu.length) throw e; return { perlu: X.perlu }; }
+      let h; try { h = fn(); } catch (e) { const p = X.perlu; batal(); if (!p.length) throw e; return { perlu: p }; }
       if (X.perlu.length) { const p = X.perlu; batal(); return { perlu: p }; }
       try { await simpan(); } catch (e) { batal(); M = null; if (e.konflik) return { ulang: true }; throw e; }
-      X.emel.forEach(o => console.log(JSON.stringify({ emel: UJIAN ? 'tidak dihantar (ujian)' : 'BELUM DISAMBUNG', subjek: o.subject })));
       return { h };
     });
     if ('h' in r) return r.h;
@@ -217,12 +235,41 @@ async function impor() {
   const d = await r.json(), w = [], put = (kol, k, fields) => w.push({ update: { name: DOK + '/' + kol + '/' + idDok(k), fields } }), kepala = {};
   Object.keys(d.tab).forEach(t => { const [h, ...b] = d.tab[t]; kepala[t] = h; b.forEach((c, i) => put('baris', crypto.randomUUID(), { t: S(t), n: N(i + 1), j: S(JSON.stringify(c)) })); });
   Object.keys(d.prop).forEach(k => put('prop', k, { v: S(String(d.prop[k])) }));
-  for (const f of d.fail) { const bait = Buffer.from(f.b64, 'base64'), obj = 'fail/' + f.id; const u = await g(GCS + '/upload/storage/v1/b/' + BALDI + '/o?uploadType=media&name=' + encodeURIComponent(obj), { method: 'POST', headers: { 'Content-Type': f.mime }, body: bait }); if (!u.ok) throw new Error('Impor fail ' + u.status); put('fail', f.id, { j: S(JSON.stringify({ nama: f.nama, mime: f.mime, laluan: f.laluan, saiz: bait.length, dicipta: f.dicipta, obj })) }); }
+  for (const f of d.fail) { const bait = Buffer.from(f.b64, 'base64'), obj = 'fail/' + f.id; const u = await g(GCS + '/upload/storage/v1/b/' + BALDI + '/o?uploadType=media&name=' + encodeURIComponent(obj), { method: 'POST', headers: { 'Content-Type': f.mime }, body: bait }); if (!u.ok) throw new Error('Impor fail ' + u.status); put('fail', f.id, { j: S(JSON.stringify({ nama: f.nama, mime: f.mime, laluan: f.laluan, saiz: bait.length, dicipta: f.dicipta, obj, drive: f.id })) }); }
   for (let i = 0; i < w.length; i += 300) { const c = await g(FS + ':commit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ writes: w.slice(i, i + 300) }) }); if (!c.ok) throw new Error('Impor ' + c.status + ' ' + (await c.text()).slice(0, 300)); }
   const c = await g(FS + ':commit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ writes: [{ update: { name: DOK + '/meta/versi', fields: { v: N(1), kepala: S(JSON.stringify(kepala)) } }, currentDocument: { exists: false } }] }) }); if (!c.ok) throw new Error('Impor versi ' + c.status);
   await g(GCS + '/storage/v1/b/' + BALDI + '/o/' + encodeURIComponent('impor/data.json'), { method: 'DELETE' });
   return 'impor ' + w.length;
 }
+
+/* ---------- signed jobs called by the Apps Script bridge ---------- */
+async function hantarEmel() {
+  if (!M || !M.emel.size) return 0;
+  const a = [...M.emel].filter(([, e]) => !e.gagal).slice(0, 10); if (!a.length) return 0;
+  const siap = await jambatan('emel', a.map(([id, e]) => ({ id, ...e })));                // the bridge remembers ids, so a repeat is never sent twice
+  await jalankan(() => { Object.keys(siap).forEach(id => { if (!M.emel.has(id)) return; if (siap[id] === true) ubahPeta('emel', id); else ubahPeta('emel', id, { ...M.emel.get(id), gagal: Date.now() - M.emel.get(id).masa > 864e5 ? String(siap[id]) : undefined }); }); return true; });
+  return a.length;
+}
+const KERJA = {
+  harian: () => jalankan(() => { JALAN.harian({ triggerUid: 'harian' }); return true; }),
+  hujan: () => jalankan(() => { JALAN.semakHujan({ triggerUid: 'semakHujan' }); return true; }),
+  emel: hantarEmel,
+  sso: d => jalankan(() => JALAN.ssoMasuk_({ parameter: { sso: d.tiket } })),
+  ringkas: () => jalankan(() => ({ versi: M.versi, tab: Object.fromEntries(Object.values(M.tab).map(t => [t.nama, t.baris.length])), fail: M.fail.size, emel: M.emel.size })),
+  /* copy for the Google Sheet and Drive. d.drive = { file id here: id in Drive } from the previous copy */
+  salin: async d => {
+    const o = await jalankan(() => {
+      Object.keys(d.drive || {}).forEach(id => { const f = M.fail.get(id); if (f) ubahPeta('fail', id, { ...f, drive: String(d.drive[id]) }); });
+      (d.buang || []).forEach(id => { const f = M.fail.get(id); if (f) ubahPeta('fail', id, { ...f, driveBuang: true }); });
+      const tukar = [...M.fail].filter(([id, f]) => f.drive && f.drive !== id).map(([id, f]) => [id, f.drive]);
+      const sel = v => { if (v instanceof Date) return { d: v.getTime() }; if (typeof v === 'string' && v.length > 24) tukar.forEach(([a, b]) => { if (v.includes(a)) v = v.split(a).join(b); }); return v; };
+      const baru = [...M.fail].filter(([, f]) => !f.drive && !f.trash), h = { versi: M.versi + (X.kotor.size ? 1 : 0), lagi: baru.length > 5, fail: baru.slice(0, 5).map(([id, f]) => ({ id, nama: f.nama, mime: f.mime, laluan: f.laluan, b64: new Fail_(id).getBlob().getBytes().toString('base64') })), buang: [...M.fail].filter(([, f]) => f.trash && f.drive && !f.driveBuang).slice(0, 20).map(([id, f]) => ({ id, drive: f.drive })) };
+      if (!h.fail.length && String(d.versi) !== String(M.versi)) h.tab = Object.fromEntries(Object.values(M.tab).map(t => [t.nama, [t.kepala, ...t.baris.map(b => b.c.map(sel))]]));
+      return h;
+    });
+    return o;
+  }
+};
 
 /* ---------- web ---------- */
 const mula = (async () => { try { console.log('mula:', await impor()); await muat(); console.log('data', M.versi, Object.values(M.tab).map(t => t.nama + '=' + t.baris.length).join(' '), 'fail', M.fail.size); } catch (e) { console.error('MULA GAGAL', e.message); } })();
@@ -236,7 +283,14 @@ http.createServer(async (q, s) => {
     const c = []; let n = 0; for await (const x of q) { n += x.length; if (n > 25e6) { hantar(q, s, 413, JSON.stringify({ ok: false, error: 'File too large.' })); return q.destroy(); } c.push(x); }
     const teks = Buffer.concat(c).toString('utf8'); await mula;
     try { const b = JSON.parse(teks); nama = Array.isArray(b.batch) ? b.batch.map(x => x && x.a).join('+') : String(b.a || 'sso'); } catch (e) { }
+    let b = null; try { b = JSON.parse(teks); } catch (e) { }
+    if (b && b.jbt === 1) {
+      nama = 'kerja:' + b.k; let h;
+      try { if (!M) await muat(); semakTandatangan(b); if (!Object.hasOwn(KERJA, b.k)) throw new Error('Unknown job'); h = { ok: true, data: await KERJA[b.k](JSON.parse(b.d)) }; } catch (e) { console.error('KERJA', b.k, e.message); h = { ok: false, error: e.message }; }
+      return hantar(q, s, 200, JSON.stringify(h));
+    }
     const o = await jalankan(() => JALAN.doPost({ postData: { contents: teks } }));
+    if (M && M.emel.size && JBT) await Promise.race([hantarEmel().catch(e => console.error('EMEL', e.message)), new Promise(z => setTimeout(z, 400))]); // the request to send is on its way; anything left is sent by the 15-minute job
     hantar(q, s, 200, o.t, o.m + '; charset=utf-8');
   } catch (e) { console.error('RALAT', nama.slice(0, 80), e.message); if (!s.headersSent) hantar(q, s, 200, JSON.stringify({ ok: false, error: 'Server error. Please try again.' })); }
   finally { if (nama) console.log(JSON.stringify({ a: nama.slice(0, 80), ms: Math.round(performance.now() - t0) })); }
