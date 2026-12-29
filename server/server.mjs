@@ -231,11 +231,15 @@ async function jalankan(fn) {
 /* ---------- first start: import the exported copy once ---------- */
 async function impor() {
   if (await versiKini()) return 'sudah ada';
+  // only one instance may import; any other waits for it
+  const kunci = await g(FS + ':commit', { method: 'POST', sekali: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ writes: [{ update: { name: DOK + '/meta/impor', fields: { mula: N(Date.now()) } }, currentDocument: { exists: false } }] }) });
+  if (!kunci.ok) { for (let i = 0; i < 180; i++) { if (await versiKini()) return 'diimpor oleh instance lain'; await new Promise(z => setTimeout(z, 1000)); } throw new Error('Impor instance lain tidak siap'); }
   const r = await g(GCS + '/storage/v1/b/' + BALDI + '/o/' + encodeURIComponent('impor/data.json') + '?alt=media'); if (!r.ok) throw new Error('Tiada fail impor: ' + r.status);
   const d = await r.json(), w = [], put = (kol, k, fields) => w.push({ update: { name: DOK + '/' + kol + '/' + idDok(k), fields } }), kepala = {};
-  Object.keys(d.tab).forEach(t => { const [h, ...b] = d.tab[t]; kepala[t] = h; b.forEach((c, i) => put('baris', crypto.randomUUID(), { t: S(t), n: N(i + 1), j: S(JSON.stringify(c)) })); });
+  Object.keys(d.tab).forEach(t => { const [h, ...b] = d.tab[t]; kepala[t] = h; b.forEach((c, i) => put('baris', 'i-' + t + '-' + (i + 1), { t: S(t), n: N(i + 1), j: S(JSON.stringify(c)) })); });
   Object.keys(d.prop).forEach(k => put('prop', k, { v: S(String(d.prop[k])) }));
-  for (const f of d.fail) { const bait = Buffer.from(f.b64, 'base64'), obj = 'fail/' + f.id; const u = await g(GCS + '/upload/storage/v1/b/' + BALDI + '/o?uploadType=media&name=' + encodeURIComponent(obj), { method: 'POST', headers: { 'Content-Type': f.mime }, body: bait }); if (!u.ok) throw new Error('Impor fail ' + u.status); put('fail', f.id, { j: S(JSON.stringify({ nama: f.nama, mime: f.mime, laluan: f.laluan, saiz: bait.length, dicipta: f.dicipta, obj, drive: f.id })) }); }
+  const satu = async f => { const bait = Buffer.from(f.b64, 'base64'), obj = 'fail/' + f.id; const u = await g(GCS + '/upload/storage/v1/b/' + BALDI + '/o?uploadType=media&name=' + encodeURIComponent(obj), { method: 'POST', headers: { 'Content-Type': f.mime }, body: bait }); if (!u.ok) throw new Error('Impor fail ' + u.status); put('fail', f.id, { j: S(JSON.stringify({ nama: f.nama, mime: f.mime, laluan: f.laluan, saiz: bait.length, dicipta: f.dicipta, obj, drive: f.id })) }); };
+  for (let i = 0; i < d.fail.length; i += 8) await Promise.all(d.fail.slice(i, i + 8).map(satu));
   for (let i = 0; i < w.length; i += 300) { const c = await g(FS + ':commit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ writes: w.slice(i, i + 300) }) }); if (!c.ok) throw new Error('Impor ' + c.status + ' ' + (await c.text()).slice(0, 300)); }
   const c = await g(FS + ':commit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ writes: [{ update: { name: DOK + '/meta/versi', fields: { v: N(1), kepala: S(JSON.stringify(kepala)) } }, currentDocument: { exists: false } }] }) }); if (!c.ok) throw new Error('Impor versi ' + c.status);
   await g(GCS + '/storage/v1/b/' + BALDI + '/o/' + encodeURIComponent('impor/data.json'), { method: 'DELETE' });
@@ -278,7 +282,7 @@ http.createServer(async (q, s) => {
   const t0 = performance.now(); let nama = '';
   try {
     if (q.method === 'OPTIONS') { s.writeHead(204, { 'Access-Control-Allow-Origin': ASAL.includes(q.headers.origin) ? q.headers.origin : 'null', 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'content-type', 'Access-Control-Max-Age': '86400', Vary: 'Origin' }); return s.end(); }
-    if (q.method === 'GET') return hantar(q, s, 200, JSON.stringify({ ok: true, ruang: RUANG, sedia: !!M }));
+    if (q.method === 'GET') { await Promise.race([mula, new Promise(z => setTimeout(z, 40000))]); return hantar(q, s, 200, JSON.stringify({ ok: true, ruang: RUANG, sedia: !!M })); }
     if (q.method !== 'POST') return hantar(q, s, 405, '{"ok":false}');
     const c = []; let n = 0; for await (const x of q) { n += x.length; if (n > 25e6) { hantar(q, s, 413, JSON.stringify({ ok: false, error: 'File too large.' })); return q.destroy(); } c.push(x); }
     const teks = Buffer.concat(c).toString('utf8'); await mula;
