@@ -41,7 +41,17 @@
     s.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js'; ya(window.pdfjsLib); };
     s.onerror = () => { PDFL = null; x(new Error('PDF reader could not load.')); }; document.head.appendChild(s);
   }));
-  async function teksGambar(b) { const T = await loadTess(); return (await T.recognize(b, 'eng')).data.text || ''; }
+  /* photo: the club server reads it with Google Vision; if that is not available, the phone reads it itself */
+  async function teksServer(b) {
+    const c = new AbortController(), j = setTimeout(() => c.abort(), 12000);
+    try {
+      const data = (await readAsDataURL(b)).split(',')[1];
+      const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ app: 1, a: 'bacaGambar', t: S.token, p: { data } }), credentials: 'omit', signal: c.signal }), o = await r.json();
+      return o && o.ok && o.data && String(o.data.teks || '').replace(/\s/g, '').length > 10 ? o.data.teks : '';
+    } catch (e) { return ''; } finally { clearTimeout(j); }
+  }
+  async function teksGambar(b) { const s = await teksServer(b); return s || teksPhone(b); }
+  async function teksPhone(b) { const T = await loadTess(); return (await T.recognize(b, 'eng')).data.text || ''; }
   async function teksPdf(file) {
     const L = await muatPdf(), tugas = L.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }), d = await tugas.promise;
     try {
