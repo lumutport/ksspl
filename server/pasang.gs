@@ -45,7 +45,9 @@ function srvBina_() {
   if (u.getResponseCode() !== 200) throw new Error('zip ' + u.getContentText().slice(0, 300));
   const img = SRV.rantau + '-docker.pkg.dev/' + FB_PROJECT + '/server/' + SRV.nama + ':' + tag;
   const op = api_('post', 'https://cloudbuild.googleapis.com/v1/projects/' + FB_PROJECT + '/locations/' + SRV.rantau + '/builds', { source: { storageSource: { bucket: SRV.binaan, object: tag + '.zip' } }, steps: [{ name: 'gcr.io/cloud-builders/docker', args: ['build', '-t', img, '.'] }], images: [img], timeout: '600s', serviceAccount: 'projects/' + FB_PROJECT + '/serviceAccounts/' + srvEmel_(SRV.pembina), options: { logging: 'CLOUD_LOGGING_ONLY' } });
-  Logger.log('bina ' + tag); srvTunggu_('https://cloudbuild.googleapis.com/v1/' + op.name, 260); return img;
+  Logger.log('bina ' + tag); const bid = op.metadata.build.id;
+  for (let i = 0; i < 65; i++) { const b = api_('get', 'https://cloudbuild.googleapis.com/v1/projects/' + FB_PROJECT + '/locations/' + SRV.rantau + '/builds/' + bid); if (b.status === 'SUCCESS') return img; if (!/^(PENDING|QUEUED|WORKING)$/.test(b.status)) throw new Error('Bina ' + b.status + ' ' + JSON.stringify(b.failureInfo || b.statusDetail || '').slice(0, 300)); Utilities.sleep(4000); }
+  throw new Error('Binaan belum siap');
 }
 
 function srvPasang_(img) {
