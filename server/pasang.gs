@@ -67,8 +67,15 @@ function srvPasang_(img) {
 
 /** Waits until the new data is loaded and returns the counts. */
 function srvSihat_(uri) { for (let i = 0; i < 25; i++) { const r = JSON.parse(UrlFetchApp.fetch(uri, { muteHttpExceptions: true }).getContentText()); if (r.sedia) return JSON.stringify(r); Utilities.sleep(2000); } return 'BELUM SEDIA'; }
+/** Reading receipt photos: Google Cloud Vision. */
+function srvVision_() {
+  const P = PropertiesService.getScriptProperties(); if (P.getProperty('SRV_VISION') === '1') return;
+  const o = api_('post', 'https://serviceusage.googleapis.com/v1/projects/' + FB_PROJECT + '/services/vision.googleapis.com:enable', {});
+  if (!o.done && o.name && !/DONE/.test(o.name)) srvTunggu_('https://serviceusage.googleapis.com/v1/' + o.name, 100);
+  P.setProperty('SRV_VISION', '1'); Logger.log('vision hidup');
+}
 function srvTerus_(ruang) {
-  srvPilih_(ruang); const P = PropertiesService.getScriptProperties(), f = 'SRV_IMPOR2_' + ruang; srvSedia_();
+  srvPilih_(ruang); srvVision_(); const P = PropertiesService.getScriptProperties(), f = 'SRV_IMPOR2_' + ruang; srvSedia_();
   if (P.getProperty(f) !== '1') { if (!srvAdaFail_(SRV.baldi, 'impor/data.json')) { Logger.log('PERLU IMPOR ' + srvAlamatImpor_() + ' TAMAT'); return; } P.setProperty(f, '1'); }
   const uri = srvPasang_(srvBina_()); Logger.log('SERVER SIAP ' + uri + ' ' + srvSihat_(uri) + ' TAMAT');
 }
