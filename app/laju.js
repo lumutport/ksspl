@@ -131,6 +131,23 @@
     try { return await muatAsal(form); } finally { window.go = goAsal; }
   };
 
+  /* ---------- "New version ready" bar: the member chooses when, so a half-filled form is never lost ---------- */
+  if ('serviceWorker' in navigator) {
+    const SW = navigator.serviceWorker, adaDulu = !!SW.controller; let semak = 0;
+    const bar = () => {
+      if (document.getElementById('lj-baru')) return;
+      const d = document.createElement('div'); d.id = 'lj-baru'; d.setAttribute('role', 'status');
+      d.style.cssText = 'position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 10px);z-index:85;max-width:460px;margin:0 auto;background:#004E50;color:#fff;border-radius:16px;padding:10px 10px 10px 16px;display:flex;align-items:center;gap:8px;box-shadow:0 8px 24px rgba(0,0,0,.25);font-size:15px';
+      d.innerHTML = '<b style="flex:1">New version ready</b><button type="button" data-l style="min-height:44px;padding:0 12px;border:0;background:none;color:#fff;font:600 15px/1 inherit">Later</button><button type="button" data-u style="min-height:44px;padding:0 18px;border:0;border-radius:999px;background:#F58276;color:#0B2B2C;font:700 15px/1 inherit">Update</button>';
+      d.querySelector('[data-l]').onclick = () => d.remove();
+      d.querySelector('[data-u]').onclick = e => { if (document.getElementById('busy')) return toast('Please wait until saving is finished.', true); e.target.textContent = 'Updating…'; location.reload(); };
+      document.body.appendChild(d);
+    };
+    if (adaDulu) SW.addEventListener('controllerchange', bar);
+    const cari = () => { if (document.hidden || Date.now() - semak < 60000) return; semak = Date.now(); SW.getRegistration().then(r => r && r.update()).catch(() => { }); };
+    cari(); document.addEventListener('visibilitychange', cari); setInterval(cari, 30 * 60000);
+  }
+
   /* ---------- test app: Speed button ---------- */
   if (UJIAN) {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Speed';
