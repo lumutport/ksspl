@@ -277,6 +277,35 @@ const KERJA = {
   }
 };
 
+/* ---------- read the text on a receipt photo: Google Cloud Vision, signed-in members only, with a monthly limit below the free 1,000 ---------- */
+const VISION = E.VISION_URL || 'https://vision.googleapis.com', HAD_BACA = Number(E.HAD_BACA || (UJIAN ? 50 : 900));
+/* Words come with their corners. Turn the page straight, then words at the same height become one line. */
+function barisTeks(kata) {
+  const p = kata.map(k => { const v = (k.boundingPoly && k.boundingPoly.vertices || []).map(q => [q.x || 0, q.y || 0]); return v.length === 4 && k.description ? { s: k.description, v } : null; }).filter(Boolean); if (!p.length) return '';
+  let cx = 0, cy = 0; p.forEach(k => { const w = [k.v[1][0] - k.v[0][0], k.v[1][1] - k.v[0][1]]; if (k.s.length > 2) { cx += w[0]; cy += w[1]; } });
+  const a = Math.atan2(cy, cx || 1e-9), c = Math.cos(-a), d = Math.sin(-a), pus = (x, y) => [x * c - y * d, x * d + y * c];
+  p.forEach(k => { const q = k.v.map(z => pus(...z)), ys = q.map(z => z[1]); k.x = Math.min(...q.map(z => z[0])); k.y = ys.reduce((m, n) => m + n, 0) / 4; k.t = Math.max(...ys) - Math.min(...ys); });
+  p.sort((m, n) => m.y - n.y); const g = [];
+  for (const k of p) { const l = g[g.length - 1]; if (l && k.y - l.y < Math.min(l.t, k.t) * 0.5) { l.k.push(k); l.y = l.k.reduce((m, n) => m + n.y, 0) / l.k.length; } else g.push({ y: k.y, t: k.t, k: [k] }); }
+  return g.map(l => { let o = '', akhir = null; l.k.sort((m, n) => m.x - n.x).forEach(k => { const w = Math.max(...k.v.map(z => pus(...z)[0])); o += (akhir !== null && k.x - akhir > l.t * 0.12 ? ' ' : '') + k.s; akhir = w; }); return o; }).join('\n');
+}
+async function bacaGambar(b) {
+  const gambar = b.p && b.p.data; if (typeof gambar !== 'string' || gambar.length < 100 || gambar.length > 6e6 || !/^[A-Za-z0-9+/=]+$/.test(gambar)) return { ok: false, error: 'No photo.' };
+  const bulan = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' }).slice(0, 7);          // Google counts its months in Pacific time
+  const izin = await jalankan(() => {
+    if (M.prop.get('SRV_TUTUP')) return { ok: false, error: 'Closed.' };
+    const u = JSON.parse(JALAN.doPost({ postData: { contents: JSON.stringify({ app: 1, a: 'me', t: b.t, p: {} }) } }).t); if (!u.ok) return u;
+    const [bl, n] = (M.prop.get('BACA_KIRA') || '').split(':'), kira = bl === bulan ? Number(n) : 0;
+    if (kira >= HAD_BACA) return { ok: false, error: 'HAD_BACA' };
+    Prop.setProperty('BACA_KIRA', bulan + ':' + (kira + 1)); return { ok: true };
+  });
+  if (!izin.ok) return { ok: false, error: izin.error };
+  const r = await g(VISION + '/v1/images:annotate', { method: 'POST', sekali: true, signal: AbortSignal.timeout(10000), headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ requests: [{ image: { content: gambar }, features: [{ type: 'DOCUMENT_TEXT_DETECTION' }] }] }) });
+  const j = await r.json().catch(() => ({})), h = j.responses && j.responses[0];
+  if (!r.ok || !h || h.error) { console.error('BACA', r.status, JSON.stringify(j.error || h && h.error || '').slice(0, 300)); return { ok: false, error: 'Could not read the photo.' }; }
+  return { ok: true, data: { teks: barisTeks((h.textAnnotations || []).slice(1)) } };
+}
+
 /* ---------- web ---------- */
 const mula = (async () => { try { console.log('mula:', await impor()); await muat(); console.log('data', M.versi, Object.values(M.tab).map(t => t.nama + '=' + t.baris.length).join(' '), 'fail', M.fail.size); } catch (e) { console.error('MULA GAGAL', e.message); } })();
 const hantar = (q, s, k, b, m = 'application/json; charset=utf-8') => { let o = Buffer.from(b); const h = { 'Content-Type': m, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', Vary: 'Origin, Accept-Encoding' }; const a = q.headers.origin; if (a && ASAL.includes(a)) h['Access-Control-Allow-Origin'] = a; if (o.length > 1000 && /gzip/.test(q.headers['accept-encoding'] || '')) { o = zlib.gzipSync(o, { level: 4 }); h['Content-Encoding'] = 'gzip'; } s.writeHead(k, h); s.end(o); };
@@ -295,6 +324,7 @@ http.createServer(async (q, s) => {
       try { if (!M) await muat(); semakTandatangan(b); if (!Object.hasOwn(KERJA, b.k)) throw new Error('Unknown job'); h = { ok: true, data: await KERJA[b.k](JSON.parse(b.d)) }; } catch (e) { console.error('KERJA', b.k, e.message); h = { ok: false, error: e.message }; }
       return hantar(q, s, 200, JSON.stringify(h));
     }
+    if (b && b.app && b.a === 'bacaGambar') return hantar(q, s, 200, JSON.stringify(await bacaGambar(b)));
     const o = await jalankan(() => M.prop.get('SRV_TUTUP') ? { t: JSON.stringify({ ok: false, tutup: true, error: 'Please close KSSPL and open it again.' }), m: 'application/json' } : JALAN.doPost({ postData: { contents: teks } }));
     if (M && M.emel.size && JBT) await Promise.race([hantarEmel().catch(e => console.error('EMEL', e.message)), new Promise(z => setTimeout(z, 400))]); // the request to send is on its way; anything left is sent by the 15-minute job
     hantar(q, s, 200, o.t, o.m + '; charset=utf-8');
