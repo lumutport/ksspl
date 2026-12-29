@@ -34,13 +34,69 @@
   };
   document.addEventListener('change', e => { const t = e.target; if (t && t.type === 'file' && t.name === 'file' && t.files[0]) prepFile(t.files[0]).catch(() => { }); }, true);
   const keBlob = f => { const s = atob(f.data), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return new Blob([a], { type: f.mime || 'application/octet-stream' }); };
-  const ocrAsal = bacaResit;
+  /* ---------- read the receipt: photo or PDF ---------- */
+  const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/'; let PDFL = null;
+  const muatPdf = () => PDFL || (PDFL = new Promise((ya, x) => {
+    const s = document.createElement('script'); s.src = PDFJS + 'pdf.min.js';
+    s.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js'; ya(window.pdfjsLib); };
+    s.onerror = () => { PDFL = null; x(new Error('PDF reader could not load.')); }; document.head.appendChild(s);
+  }));
+  async function teksGambar(b) { const T = await loadTess(); return (await T.recognize(b, 'eng')).data.text || ''; }
+  async function teksPdf(file) {
+    const L = await muatPdf(), tugas = L.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }), d = await tugas.promise;
+    try {
+      let t = '';
+      for (let n = 1; n <= Math.min(d.numPages, 3); n++) { /* words on the same height become one line */
+        const it = (await (await d.getPage(n)).getTextContent()).items.filter(i => i.str.trim()).map(i => ({ s: i.str, x: i.transform[4], y: i.transform[5] })).sort((a, b) => b.y - a.y);
+        const g = []; for (const i of it) { const k = g[g.length - 1]; if (k && Math.abs(k.y - i.y) < 3) k.i.push(i); else g.push({ y: i.y, i: [i] }); }
+        t += g.map(k => k.i.sort((a, b) => a.x - b.x).map(i => i.s).join(' ')).join('\n') + '\n';
+      }
+      if (t.replace(/\s/g, '').length > 40) return t;
+      const p = await d.getPage(1), v0 = p.getViewport({ scale: 1 }), v = p.getViewport({ scale: 1600 / Math.max(v0.width, v0.height) }), c = document.createElement('canvas'); /* scanned PDF */
+      c.width = Math.round(v.width); c.height = Math.round(v.height); await p.render({ canvasContext: c.getContext('2d'), viewport: v }).promise;
+      return teksGambar(await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9)));
+    } finally { tugas.destroy(); }
+  }
+  function kenal(txt) {
+    const baris = txt.split('\n').map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean), o = {};
+    const num = l => (l.replace(/(\d),(?=\d{3})/g, '$1').match(/\d+\.\d{2}(?!\d)/g) || []).map(Number);
+    const BUKAN = /sub\s*-?\s*total|discount|diskaun|saving|qty|quantity|kuantiti|change\b|baki|tax\s*(amount|total)|total\s*(tax|sst|gst|item)|rounding/i;
+    const cari = re => { for (let i = baris.length - 1; i >= 0; i--) if (re.test(baris[i]) && !BUKAN.test(baris[i])) { const n = num(baris[i]).concat(num(baris[i]).length ? [] : num(baris[i + 1] || '').slice(0, 1)); if (n.length) return Math.max(...n); } return null; };
+    o.amaun = cari(/grand\s*total|total\s*(payable|payment|amount|due|paid|\(?rm|\(?myr)|amount\s*(due|paid|payable)|jumlah\s*(besar|bayaran|perlu)|order\s*total/i) ?? cari(/total|jumlah|amount|nett?\b/i);
+    if (o.amaun === null) { const s = baris.flatMap(num); if (s.length) o.amaun = Math.max(...s); }
+    const BLN = { jan: 1, feb: 2, mar: 3, mac: 3, apr: 4, may: 5, mei: 5, jun: 6, jul: 7, aug: 8, ogo: 8, sep: 9, oct: 10, okt: 10, nov: 11, dec: 12, dis: 12 }, th = Number(new Date().getFullYear());
+    const tkh = (y, m, d) => { y = Number(y); if (y < 100) y += 2000; m = Number(m); d = Number(d); return m >= 1 && m <= 12 && d >= 1 && d <= 31 && y >= th - 2 && y <= th + 1 ? y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0') : null; };
+    const tkhBaris = l => { let m;
+      if ((m = l.match(/\b(20\d{2})[\/\-.](\d{1,2})[\/\-.](\d{1,2})\b/))) return tkh(m[1], m[2], m[3]);
+      if ((m = l.match(/\b(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4}|\d{2})\b/))) return tkh(m[3], m[2], m[1]);
+      if ((m = l.match(/\b(\d{1,2})(?:st|nd|rd|th)?[\s\-]*([A-Za-z]{3})[a-z]*[\s,\-]+(\d{4}|\d{2})\b/)) && BLN[m[2].toLowerCase()]) return tkh(m[3], BLN[m[2].toLowerCase()], m[1]);
+      if ((m = l.match(/\b([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})\b/)) && BLN[m[1].toLowerCase()]) return tkh(m[3], BLN[m[1].toLowerCase()], m[2]);
+      return null; };
+    const utama = baris.filter(l => /date|tarikh/i.test(l) && !/deliver|due|expir|valid|print/i.test(l));
+    for (const l of utama.concat(baris.filter(l => !/deliver|due|expir|valid/i.test(l)))) if ((o.tarikh = tkhBaris(l))) break;
+    const kedai = baris.slice(0, 25).filter(l => /[A-Za-z]{3,}/.test(l) && !/receipt|invoice|\btax\b|resit|deliver|kuantiti|quantity|jumlah|total|tarikh|\bdate\b|page|order|payment|bill to|ship to|customer/i.test(l));
+    const s = kedai.find(l => /sdn\.?\s*bhd|enterprise|trading|\bcaf[eé]\b|kafe|restoran|restaurant|kedai|pharmacy|farmasi|\bmart\b|store|creative|bakery|hotel|services|resources/i.test(l)) || kedai[0];
+    if (s) o.kedai = s.replace(/^(sold by|seller|merchant|penjual|from)\s*:?\s*/i, '').replace(/\s*\(?\b(\d{6,}|\d{12}).*$/, '').slice(0, 100).trim();
+    const inv = txt.match(/(?:receipt|invoice|inv|bill|resit|order)\s*(?:no\.?|number|id|#)\s*[:#]?\s*([A-Z0-9][A-Z0-9\-\/]{2,30})/i); if (inv && /\d/.test(inv[1])) o.inv = inv[1].slice(0, 40);
+    return o;
+  }
   window.bacaResit = async file => {
-    if (!/^image\//.test(file.type)) return;
-    let k = file; try { const f = await prepFile(file); k = new File([keBlob(f)], f.name, { type: f.mime }); } catch (e) { }
-    const i = $('#r-file') || $('[data-form="resit"] input[type=file]');
-    if (i && i.files[0] && i.files[0] !== file) return;
-    return ocrAsal(k);
+    const pdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name), kotak = $('#r-ocr'); if (!kotak || !(pdf || /^image\//.test(file.type))) return;
+    const pilih = () => { const i = $('[data-form="resit"] input[type=file]'); return !i || !i.files[0] || i.files[0] === file; };
+    kotak.hidden = false; kotak.textContent = pdf ? 'Reading the PDF…' : 'Reading the photo…';
+    try {
+      let txt;
+      if (pdf) txt = await teksPdf(file);
+      else { let k = file; try { const f = await prepFile(file); k = new File([keBlob(f)], f.name, { type: f.mime }); } catch (e) { } if (!pilih()) return; txt = await teksGambar(k); }
+      const f = $('[data-form="resit"]'); if (!f || !pilih()) return;
+      const o = kenal(txt); if (!o.amaun && !o.tarikh && !o.kedai) throw new Error('nothing found');
+      if (o.amaun && !f.amaun.value) f.amaun.value = o.amaun.toFixed(2);
+      if (o.tarikh) f.tarikh.value = o.tarikh;
+      if (o.kedai && !f.kedai.value) f.kedai.value = o.kedai;
+      if (o.inv && f.noInvois && !f.noInvois.value) f.noInvois.value = o.inv;
+      barisInfo();
+      kotak.innerHTML = '<b style="color:var(--teal)">Read from the ' + (pdf ? 'PDF' : 'photo') + ' · please check' + (o.amaun ? '' : ' and type the amount') + '</b>';
+    } catch (e) { if (pilih()) kotak.textContent = 'Could not read the ' + (pdf ? 'PDF' : 'photo') + '. Please type the details.'; }
   };
 
   /* ---------- files already opened stay on the phone until sign out ---------- */
