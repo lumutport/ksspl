@@ -59,8 +59,8 @@
   }
   function kenal(txt) {
     const baris = txt.split('\n').map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean), o = {};
-    const num = l => (l.replace(/(\d),(?=\d{3})/g, '$1').match(/\d+\.\d{2}(?!\d)/g) || []).map(Number);
-    const BUKAN = /sub\s*-?\s*total|discount|diskaun|saving|qty|quantity|kuantiti|change\b|baki|tax\s*(amount|total)|total\s*(tax|sst|gst|item)|rounding/i;
+    const num = l => (l.replace(/(\d),(?=\d{3})/g, '$1').match(/\d+\.\d{2}0?(?!\d)/g) || []).map(Number);
+    const BUKAN = /sub\s*-?\s*total|discount|diskaun|saving|qty|quantity|kuantiti|change\b|baki|tax\s*(amount|total)|total\s*(tax|sst|gst|item|exclu)|rounding/i;
     const cari = re => { for (let i = baris.length - 1; i >= 0; i--) if (re.test(baris[i]) && !BUKAN.test(baris[i])) { const n = num(baris[i]).concat(num(baris[i]).length ? [] : num(baris[i + 1] || '').slice(0, 1)); if (n.length) return Math.max(...n); } return null; };
     o.amaun = cari(/grand\s*total|total\s*(payable|payment|amount|due|paid|\(?rm|\(?myr)|amount\s*(due|paid|payable)|jumlah\s*(besar|bayaran|perlu)|order\s*total/i) ?? cari(/total|jumlah|amount|nett?\b/i);
     if (o.amaun === null) { const s = baris.flatMap(num); if (s.length) o.amaun = Math.max(...s); }
@@ -74,9 +74,13 @@
       return null; };
     const utama = baris.filter(l => /date|tarikh/i.test(l) && !/deliver|due|expir|valid|print/i.test(l));
     for (const l of utama.concat(baris.filter(l => !/deliver|due|expir|valid/i.test(l)))) if ((o.tarikh = tkhBaris(l))) break;
-    const kedai = baris.slice(0, 25).filter(l => /[A-Za-z]{3,}/.test(l) && !/receipt|invoice|\btax\b|resit|deliver|kuantiti|quantity|jumlah|total|tarikh|\bdate\b|page|order|payment|bill to|ship to|customer/i.test(l));
-    const s = kedai.find(l => /sdn\.?\s*bhd|enterprise|trading|\bcaf[eé]\b|kafe|restoran|restaurant|kedai|pharmacy|farmasi|\bmart\b|store|creative|bakery|hotel|services|resources/i.test(l)) || kedai[0];
-    if (s) o.kedai = s.replace(/^(sold by|seller|merchant|penjual|from)\s*:?\s*/i, '').replace(/\s*\(?\b(\d{6,}|\d{12}).*$/, '').slice(0, 100).trim();
+    /* shop: ignore the buyer (Lumut Port) and the lines of the buyer's address */
+    let pembeli = 0;
+    const kedai = baris.slice(0, 16).filter(l => { if (/customer|bill(ed)?\s*to|ship(ping)?\s*(to|info)|deliver/i.test(l)) { pembeli = 4; return false; } return pembeli-- <= 0 && !/lumut\s*(maritime|port)|yuzrizal/i.test(l); })
+      .map(l => l.replace(/\b(order|official|sales|cash|tax|e)?[\s\-]*(receipt|invoice|resit|bill)\b.*$/i, '').replace(/^(sold by|seller|merchant|penjual|from)\s*:\s*/i, '').replace(/[\s(#]*\d{6,}.*$/, '').trim())
+      .filter(l => /[A-Za-z]{3,}/.test(l) && !/kuantiti|quantity|jumlah|total|tarikh|\bdate\b|page|order|payment/i.test(l));
+    const s = kedai.find(l => /\bsdn\.?\s*bhd|\bbhd\b|enterprise|trading|\bcaf[eé]\b|kafe|restoran|restaurant|kedai|pharmacy|farmasi|\bmart\b|\bstore\b|creative|bakery|\bhotel\b|resources/i.test(l)) || (/shopee/i.test(txt) ? 'Shopee' : /lazada/i.test(txt) ? 'Lazada' : kedai[0]);
+    if (s) o.kedai = s.slice(0, 100);
     const inv = txt.match(/(?:receipt|invoice|inv|bill|resit|order)\s*(?:no\.?|number|id|#)\s*[:#]?\s*([A-Z0-9][A-Z0-9\-\/]{2,30})/i); if (inv && /\d/.test(inv[1])) o.inv = inv[1].slice(0, 40);
     return o;
   }
