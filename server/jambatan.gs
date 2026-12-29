@@ -134,9 +134,9 @@ function jbtEkspor_(url) {
   const t = JSON.stringify(d), r = UrlFetchApp.fetch(url, { method: 'put', contentType: 'application/json', payload: t, muteHttpExceptions: true });
   console.log('JBT EKSPOR ' + r.getResponseCode() + ' ' + Math.round(t.length / 1024) + 'KB ' + Object.keys(d.tab).map(k => k + '=' + (d.tab[k].length - 1)).join(' ') + ' prop ' + Object.keys(d.prop).length + ' fail ' + d.fail.length);
 }
-function jbtHidup() { wajibPemilik_(); const r = jbtKerja_('ringkas'); jbtProp_().deleteProperty('JBT_VERSI'); jbtProp_().setProperty('JBT_SUIS', 'SERVER'); console.log('JBT HIDUP ' + JSON.stringify(r)); }
+function jbtHidup() { wajibPemilik_(); jbtKerja_('suis', { tutup: false }); const r = jbtKerja_('ringkas'); jbtProp_().deleteProperty('JBT_VERSI'); jbtProp_().setProperty('JBT_SUIS', 'SERVER'); console.log('JBT HIDUP ' + JSON.stringify(r)); }
 /** Back to this script: brings the latest data here first. */
-function jbtUndur() { wajibPemilik_(); if (jbtSuis_() === 'SERVER') console.log(jbtSalin_()); jbtProp_().setProperty('JBT_SUIS', ''); console.log('JBT MATI: Apps Script digunakan semula'); }
+function jbtUndur() { wajibPemilik_(); if (jbtSuis_() === 'SERVER') { jbtKerja_('suis', { tutup: true }); const s = jbtSalin_(); if (s === 'sibuk') { jbtKerja_('suis', { tutup: false }); throw new Error('Salinan sedang berjalan. Cuba lagi seminit.'); } console.log(s); } jbtProp_().setProperty('JBT_SUIS', ''); console.log('JBT MATI: Apps Script digunakan semula'); }
 function jbtUji() {
   wajibPemilik_(); const o = [], cuba = (n, f) => { try { o.push(n + ' ' + f()); } catch (e) { o.push(n + ' GAGAL ' + e.message); } };
   cuba('ringkas', () => JSON.stringify(jbtKerja_('ringkas'))); cuba('emel', () => jbtKerja_('emel')); cuba('hujan', () => jbtKerja_('hujan')); cuba('salin', () => jbtSalin_());
