@@ -104,12 +104,14 @@
   };
 
   /* ---------- after saving: show the event at once, then refresh it ---------- */
-  const LEPAS = {}, callAsal = call;
+  const LEPAS = {}, callAsal = call; let SIAP = null;
   window.call = async (a, p) => {
     const x = a === 'getBudget' && p && LEPAS[p.id];
     if (x && Date.now() < x.had) { const d = bacaCache(kunciCache(a, { id: p.id })); if (d !== undefined) return d; }
     if (a !== 'getBudget' && !CACHE_OK.has(a) && !BACA_SAHAJA.has(a)) Object.keys(LEPAS).forEach(k => delete LEPAS[k]); /* another change: always read fresh */
-    return callAsal(a, p);
+    const d = await callAsal(a, p);
+    if (a === 'uploadResit') SIAP = d && Array.isArray(d.resit) && d.trail && d.jaga !== undefined ? d : null; /* full event sent back with the upload */
+    return d;
   };
   async function segarEvent(id) {
     const x = LEPAS[id], k = kunciCache('getBudget', { id });
@@ -121,7 +123,9 @@
     const id = S.params.id, goAsal = window.go;
     window.go = (v, p) => {
       window.go = goAsal;
-      if (v === 'resitDetail' && p && p.id === id) { LEPAS[id] = { had: Date.now() + 30000, tunggu: bacaCache(kunciCache('getBudget', { id })) !== undefined }; if (LEPAS[id].tunggu) segarEvent(id); else delete LEPAS[id]; }
+      const d = SIAP; SIAP = null;
+      if (v === 'resitDetail' && p && p.id === id && d && d.id === id) { const k = kunciCache('getBudget', { id }); simpanCache(k, d); BARU[k] = Date.now(); LEPAS[id] = { had: Date.now() + 20000, tunggu: false }; }
+      else if (v === 'resitDetail' && p && p.id === id) { LEPAS[id] = { had: Date.now() + 30000, tunggu: bacaCache(kunciCache('getBudget', { id })) !== undefined }; if (LEPAS[id].tunggu) segarEvent(id); else delete LEPAS[id]; }
       return goAsal(v, p);
     };
     try { return await muatAsal(form); } finally { window.go = goAsal; }
