@@ -193,7 +193,7 @@ const Utilities = { getUuid: () => crypto.randomUUID(), newBlob: (b, m, n) => ne
   DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' }, computeDigest: (a, s) => [...crypto.createHash(a).update(typeof s === 'string' ? Buffer.from(s, 'utf8') : s).digest()].map(x => x > 127 ? x - 256 : x), formatDate, sleep() { } };
 const balas = v => ({ getResponseCode: () => v.s, getContentText: () => v.t });
 const UrlFetchApp = { fetch(url, o = {}) { const v = perlu('url:' + url + JSON.stringify([o.method, o.payload]), async () => { const r = await fetch(url, { method: (o.method || 'get').toUpperCase(), headers: { ...(o.contentType ? { 'Content-Type': o.contentType } : {}), ...(o.headers || {}) }, body: o.payload === undefined ? undefined : typeof o.payload === 'string' ? o.payload : new URLSearchParams(o.payload), signal: AbortSignal.timeout(15000) }); return { s: r.status, t: await r.text() }; }); if (v.s >= 400 && !o.muteHttpExceptions) throw new Error('Request failed ' + v.s); return balas(v); },
-  fetchAll: a => a.map(o => UrlFetchApp.fetch(o.url, o)) };
+  fetchAll(a) { const h = []; let tunggu = null; a.forEach(o => { try { h.push(UrlFetchApp.fetch(o.url, o)); } catch (e) { if (e.message !== 'PERLU_AMBIL') throw e; tunggu = e; } }); if (tunggu) throw tunggu; return h; } };   // all requests go out together
 const cetus = n => ({ getHandlerFunction: () => n, getUniqueId: () => n });
 const geo = d => perlu('geo:' + JSON.stringify(d), () => jambatan('geo', d));
 const persekitaran = { SpreadsheetApp, DriveApp, Utilities, UrlFetchApp,
@@ -258,6 +258,8 @@ const KERJA = {
   harian: () => jalankan(() => { JALAN.harian({ triggerUid: 'harian' }); return true; }),
   hujan: () => jalankan(() => { JALAN.semakHujan({ triggerUid: 'semakHujan' }); return true; }),
   emel: hantarEmel,
+  /* closed = data is kept in Apps Script again, so nothing may be saved here */
+  suis: d => jalankan(() => { d.tutup ? Prop.setProperty('SRV_TUTUP', '1') : Prop.deleteProperty('SRV_TUTUP'); return !!d.tutup; }),
   sso: d => jalankan(() => JALAN.ssoMasuk_({ parameter: { sso: d.tiket } })),
   ringkas: () => jalankan(() => ({ versi: M.versi, tab: Object.fromEntries(Object.values(M.tab).map(t => [t.nama, t.baris.length])), fail: M.fail.size, emel: M.emel.size })),
   /* copy for the Google Sheet and Drive. d.drive = { file id here: id in Drive } from the previous copy */
@@ -293,7 +295,7 @@ http.createServer(async (q, s) => {
       try { if (!M) await muat(); semakTandatangan(b); if (!Object.hasOwn(KERJA, b.k)) throw new Error('Unknown job'); h = { ok: true, data: await KERJA[b.k](JSON.parse(b.d)) }; } catch (e) { console.error('KERJA', b.k, e.message); h = { ok: false, error: e.message }; }
       return hantar(q, s, 200, JSON.stringify(h));
     }
-    const o = await jalankan(() => JALAN.doPost({ postData: { contents: teks } }));
+    const o = await jalankan(() => M.prop.get('SRV_TUTUP') ? { t: JSON.stringify({ ok: false, tutup: true, error: 'Please close KSSPL and open it again.' }), m: 'application/json' } : JALAN.doPost({ postData: { contents: teks } }));
     if (M && M.emel.size && JBT) await Promise.race([hantarEmel().catch(e => console.error('EMEL', e.message)), new Promise(z => setTimeout(z, 400))]); // the request to send is on its way; anything left is sent by the 15-minute job
     hantar(q, s, 200, o.t, o.m + '; charset=utf-8');
   } catch (e) { console.error('RALAT', nama.slice(0, 80), e.message); if (!s.headersSent) hantar(q, s, 200, JSON.stringify({ ok: false, error: 'Server error. Please try again.' })); }
